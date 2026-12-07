@@ -19,6 +19,10 @@ on:
         type: choice
         options: [produce, light]
         default: produce
+      approve:
+        description: "Optional: video number to approve for upload (e.g. a parked one you like)"
+        type: string
+        default: ""
 
 concurrency:
   group: pipeline          # never two runs at once (they'd fight over the state)
@@ -43,6 +47,7 @@ jobs:
       STATE_KEY: ${{ secrets.STATE_KEY }}
       VOICE_KEY: ${{ secrets.VOICE_KEY }}
       FILMS_MAX_PRODUCE: "1"
+      FILMS_APPROVE: ${{ inputs.approve }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
