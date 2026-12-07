@@ -9,3 +9,4 @@ output/
 __pycache__/
 node_modules/
 STATE_KEY.txt
+VOICE_KEY.txt

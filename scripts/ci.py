@@ -25,8 +25,18 @@ def prepare():
     r["concurrency"] = int(os.getenv("FILMS_RENDER_CONCURRENCY", os.cpu_count() or 2))
     r["browser_executable"] = None
     v = cfg.setdefault("voice", {})
-    v["engine"] = os.getenv("FILMS_VOICE_ENGINE", "kokoro")  # Chatterbox needs ~3 GB of torch and is slow on CPU
+    # Same voice as config.yaml (FILMS_VOICE_ENGINE overrides). Chatterbox runs on CPU here, with Kokoro as fallback.
+    engine = os.getenv("FILMS_VOICE_ENGINE") or v.get("engine", "kokoro")
+    if engine == "chatterbox" and v.get("reference_wav") and not (ROOT / v["reference_wav"]).exists():
+        print(f"::warning::voice clip {v['reference_wav']} isn't unlocked (VOICE_KEY secret missing?), so using Kokoro")
+        engine = "kokoro"
+    v["engine"] = engine
+    v["fallback_kokoro"] = True
     v["fallback_windows_voice"] = False
+    if os.getenv("GITHUB_ENV"):
+        with open(os.environ["GITHUB_ENV"], "a") as f:
+            f.write(f"VOICE_ENGINE={engine}\n")
+    print(f"voice engine: {engine}")
     cfg.setdefault("llm", {})["method"] = "sdk"
     cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
 

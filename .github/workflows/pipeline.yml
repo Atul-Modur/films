@@ -41,6 +41,7 @@ jobs:
       WEB_SYNC_URL: ${{ secrets.WEB_SYNC_URL }}
       SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
       STATE_KEY: ${{ secrets.STATE_KEY }}
+      VOICE_KEY: ${{ secrets.VOICE_KEY }}
       FILMS_MAX_PRODUCE: "1"
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +58,14 @@ jobs:
           fi
           touch /tmp/state_ok   # only save at the end if the restore worked, so state is never wiped
 
+      - name: Unlock voice clips
+        run: |
+          # Atul's own narrator clips for the cloned voice, kept encrypted in this public repo
+          if [ -n "$VOICE_KEY" ] && [ -f voice_refs.tar.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:VOICE_KEY < voice_refs.tar.enc | tar -x
+            echo "voice clips unlocked"
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -64,6 +73,20 @@ jobs:
 
       - name: Install Python packages
         run: pip install -r requirements.txt
+
+      - name: Prepare
+        run: python scripts/ci.py prepare
+
+      - name: Cache Chatterbox voice model
+        if: env.MODE == 'produce' && env.VOICE_ENGINE == 'chatterbox'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: chatterbox-hf-v1
+
+      - name: Install Chatterbox (CPU)
+        if: env.MODE == 'produce' && env.VOICE_ENGINE == 'chatterbox'
+        run: pip install chatterbox-tts --extra-index-url https://download.pytorch.org/whl/cpu
 
       - uses: actions/setup-node@v4
         if: env.MODE == 'produce'
@@ -85,9 +108,6 @@ jobs:
         run: |
           [ -d node_modules/remotion ] || npm install --no-audit --no-fund
           npx remotion browser ensure
-
-      - name: Prepare
-        run: python scripts/ci.py prepare
 
       - name: Run pipeline
         run: |
