@@ -1,12 +1,17 @@
 channel:
-  niche: "how things work"   # starting lane; the strategy adapts from here
+  niche: "curious science & tech, explained in 3D"
   # Topic lanes the scout can explore. Weights start here and are re-weighted
   # automatically by the monitor based on how our videos perform.
+  # lanes_version 2 (2026-12-07): broadened after studying 24 outlier Shorts Atul picked. Outliers are
+  # specific, surprising questions (often about this month's news), scale/versus contrasts and space,
+  # not generic "how X works". Bumping lanes_version makes the cloud adopt this list.
+  lanes_version: 2
   lanes:
-    - {name: "how everyday things work", queries: ["how it works", "how does it work shorts", "how is it made"], weight: 0.5}
-    - {name: "engineering explained", queries: ["engineering explained", "how machines work"], weight: 0.2}
-    - {name: "science you didn't know", queries: ["science facts shorts", "physics explained"], weight: 0.15}
-    - {name: "tech explained", queries: ["how technology works", "tech explained shorts"], weight: 0.15}
+    - {name: "weird why: everyday tech and life", queries: ["why can't you shorts", "why is it called shorts", "what happens if you shorts"], weight: 0.25}
+    - {name: "in the news, explained", timely: true, queries: ["explained shorts", "nasa shorts", "ai explained shorts", "breakthrough explained shorts"], weight: 0.25}
+    - {name: "scale and versus", queries: ["vs comparison shorts", "under a microscope shorts", "how small is shorts"], weight: 0.15}
+    - {name: "space and earth", queries: ["space explained shorts", "why doesn't the moon shorts", "earth facts shorts"], weight: 0.15}
+    - {name: "hidden detail in everyday things", queries: ["how it works", "what's inside shorts", "how is it made"], weight: 0.2}
   explore_share: 0.2         # share of briefs drawn from trending outside our lanes, to find new winners
 
   language: en
@@ -55,6 +60,7 @@ scout:
   min_brief_backlog: 3        # only scout when fewer briefs than this are waiting
   briefs_per_run: 3
   lookback_days: 14
+  timely_lookback_days: 7     # 'in the news' lanes only look at the last week
   max_duration_s: 120
 research:                    # the learning loop (pipeline/agents/researcher.py, playbook in pipeline/prompts/learned.md)
   enabled: true
@@ -66,6 +72,23 @@ research:                    # the learning loop (pipeline/agents/researcher.py,
   queries: ["how it works 3d animation", "how does it work shorts", "engineering explained 3d",
             "what's inside shorts", "science explained animation", "how is it made shorts"]
   long_form_query: "how it works animation explained"
+  refresh_after: "2026-12-07T23:30:00Z"   # rewrite the playbook at the next research run even if one was written recently
+  # Atul's own picks: weigh these heavily. Summaries of public titles/covers only.
+  owner_references: |
+    Atul picked 24 outlier Shorts (10x to over 100x their channel's size) on 2026-12-07 as the direction to chase.
+    What they share:
+    - Topic is a SPECIFIC, slightly weird question about a concrete thing, not "how X works": why you can't name a
+      Windows folder "CON", why "lb" means pound, what happens if you zip a zip file, what those giant yellow piles
+      are (sulphur), why Britain's power grid fears football half-time, what stops the Moon hitting the Earth.
+    - About half ride this month's news: AI chips and data centres, AI solving maths, a Nobel prize, a giant X-ray
+      source, NASA bees on the space station, Starlink lasers, a YouTube app change, Voyager's photo.
+    - Scale and versus with one huge number: 90 nm vs 22 nm under a microscope, "a trillion times brighter",
+      "68%", "x100?", "how flat is flat".
+    - Covers: 2-6 words of huge bold text stating the question or the claim, one or two words in a contrast
+      colour (yellow, red, cyan box), over ONE clear subject (an object, a diagram, a face). Plenty of faceless,
+      animated ones did 20x-100x (ZIP x100?, CON?, BEES IN ZERO GRAVITY, WHAT HAPPENS AT HALF-TIME?, 68%).
+    - Small channels (13K-80K subscribers) hit 20x-100x, so the format and topic travel, not channel size.
+    - Titles are the question itself, in plain words, naming the exact thing.
 localize:                    # dubbed versions (pipeline/agents/localizer.py), made in the cloud's 'localize' runs
   enabled: true
   languages: [es, pt, hi, fr]   # all four work with both voice engines (checked 2026-12-07); better-performing ones get more slots

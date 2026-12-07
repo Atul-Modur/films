@@ -11,11 +11,24 @@ PATH = Path(__file__).resolve().parent.parent / "data" / "strategy.json"
 MIN_W = 0.03
 
 def load(cfg):
+    ver = cfg["channel"].get("lanes_version", 1)
     if PATH.exists():
-        return json.loads(PATH.read_text(encoding="utf-8"))
-    s = {"lanes": cfg["channel"]["lanes"], "history": [], "updated_at": time.time()}
+        s = json.loads(PATH.read_text(encoding="utf-8"))
+        if s.get("lanes_version", 1) < ver:
+            _adopt_config_lanes(s, cfg, ver)
+        return s
+    s = {"lanes": cfg["channel"]["lanes"], "history": [], "updated_at": time.time(), "lanes_version": ver}
     save(s)
     return s
+
+def _adopt_config_lanes(s, cfg, ver):
+    """A new lanes_version in config.yaml (a deliberate change of direction) replaces the lane list and weights.
+    Lanes the pipeline added itself are kept at a small weight so the learning isn't thrown away."""
+    names = {l["name"].lower() for l in cfg["channel"]["lanes"]}
+    learned = [dict(l, weight=min(l["weight"], 0.04)) for l in s["lanes"] if l.get("added") and l["name"].lower() not in names]
+    s["lanes"] = [dict(l) for l in cfg["channel"]["lanes"]] + learned
+    s["lanes_version"] = ver
+    reweight(s, {}, f"new direction from config.yaml (lanes v{ver})")
 
 def save(s):
     PATH.parent.mkdir(parents=True, exist_ok=True)

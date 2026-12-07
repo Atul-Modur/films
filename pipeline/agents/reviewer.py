@@ -51,7 +51,10 @@ Score 1-10 for: accuracy, hook, clarity, visuals_match, originality. Pass only i
 and there are no blocking issues. Reply JSON only:
 {{"scores": {{"accuracy": 0, "hook": 0, "clarity": 0, "visuals_match": 0, "originality": 0}},
   "blocking_issues": ["..."], "fix_notes": "specific instructions for the writer", "pass": true}}"""
-    r = parse(llm.ask(prompt, cfg, model_key="reviewer", system=SYSTEM, con=con, item_id=item["id"]))
+    timely = bool(json.loads(item["brief"] or "{}").get("timely"))
+    if timely:  # recent news can be newer than the model's knowledge: check it on the web instead of guessing
+        prompt = "This video is about recent news: verify its key facts on the web before scoring accuracy.\n\n" + prompt
+    r = parse(llm.ask(prompt, cfg, model_key="reviewer", system=SYSTEM, con=con, item_id=item["id"], web=timely))
     ok = r.get("pass") and not r.get("blocking_issues") and min(r["scores"].values()) >= 7
     attempts = item["review_attempts"] + 1
     summary = f"scores {r['scores']}; issues: {r.get('blocking_issues') or 'none'}"
