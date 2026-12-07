@@ -8,3 +8,4 @@ output/
 .venv/
 __pycache__/
 node_modules/
+STATE_KEY.txt
