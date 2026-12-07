@@ -7,9 +7,9 @@ fastapi>=0.115
 uvicorn>=0.30
 kokoro-onnx>=0.4
 pyttsx3>=2.90
-numpy<2            # chatterbox-tts needs numpy 1.x; Kokoro is fine with it
 setuptools<81       # resemble-perth (Chatterbox watermark) still imports pkg_resources
 itsdangerous>=2.1
 python-multipart>=0.0.9
 claude-agent-sdk>=0.2
 anyio>=4
+numpy
