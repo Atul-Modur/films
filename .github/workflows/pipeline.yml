@@ -5,6 +5,7 @@
 # ENCRYPTED with the STATE_KEY secret and kept on the "state" branch, because this repo is public.
 # Logs are public too, so the run prints only counts, never titles, scripts or links.
 name: pipeline
+# (schedule re-registered 2026-12-07)
 
 on:
   schedule:
