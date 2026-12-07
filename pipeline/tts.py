@@ -48,7 +48,7 @@ def _chatterbox(text, path, v, tone):
     if v.get("reference_wav"):  # optional: a voice sample YOU own the rights to
         kw["audio_prompt_path"] = str(ROOT / v["reference_wav"])
     wav = _cb.generate(text, **kw)
-    ta.save(str(path), wav, _cb.sr)
+    ta.save(str(path), wav, _cb.sr, encoding="PCM_S", bits_per_sample=16)  # 16-bit: concat() uses the wave module
     return wav.shape[-1] / _cb.sr
 
 def synth(text, path, cfg, tone=None):
