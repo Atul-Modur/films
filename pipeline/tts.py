@@ -51,6 +51,14 @@ def _chatterbox(text, path, v, tone):
     ta.save(str(path), wav, _cb.sr, encoding="PCM_S", bits_per_sample=16)  # 16-bit: concat() uses the wave module
     return wav.shape[-1] / _cb.sr
 
+def for_item(cfg, item_id):
+    """voice.rotate: videos take turns through the listed voices (one voice per whole video)."""
+    rot = (cfg.get("voice") or {}).get("rotate")
+    if not rot:
+        return cfg
+    v = {**cfg["voice"], **rot[int(item_id) % len(rot)]}
+    return {**cfg, "voice": v}
+
 def synth(text, path, cfg, tone=None):
     """Writes a WAV to path, returns duration in seconds. `tone` is the writer's tag for this line."""
     v = cfg.get("voice", {})

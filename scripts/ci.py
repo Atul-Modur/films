@@ -27,8 +27,11 @@ def prepare():
     v = cfg.setdefault("voice", {})
     # Same voice as config.yaml (FILMS_VOICE_ENGINE overrides). Chatterbox runs on CPU here, with Kokoro as fallback.
     engine = os.getenv("FILMS_VOICE_ENGINE") or v.get("engine", "kokoro")
-    if engine == "chatterbox" and v.get("reference_wav") and not (ROOT / v["reference_wav"]).exists():
-        print(f"::warning::voice clip {v['reference_wav']} isn't unlocked (VOICE_KEY secret missing?), so using Kokoro")
+    clips = [r["reference_wav"] for r in v.get("rotate") or [] if r.get("reference_wav")] + \
+            ([v["reference_wav"]] if v.get("reference_wav") else [])
+    missing = [c for c in clips if not (ROOT / c).exists()]
+    if engine == "chatterbox" and missing:
+        print(f"::warning::voice clip {missing[0]} isn't unlocked (VOICE_KEY secret missing?), so using Kokoro")
         engine = "kokoro"
     v["engine"] = engine
     v["fallback_kokoro"] = True

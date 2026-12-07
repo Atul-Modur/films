@@ -16,8 +16,11 @@ style:
   aspect: "1080x1920"
   target_seconds: [60, 90]
 voice:
-  engine: chatterbox         # cloned narrator voice (Atul's own "Will" clip); falls back to Kokoro if it fails
+  engine: chatterbox         # cloned narrator voices (Atul's own clips); falls back to Kokoro if it fails
   reference_wav: samples/voice_refs/will_ref.mp3
+  rotate:                    # videos take turns: each entry overrides the settings above for that video
+    - {reference_wav: samples/voice_refs/will_ref.mp3, voice: am_michael}
+    - {reference_wav: samples/voice_refs/jessa_ref.mp3, voice: af_heart}
   emotion: 1.0               # scales how much the per-line tone tags change delivery
   fallback_kokoro: true
   voice: am_michael          # Kokoro fallback voice: af_heart, am_adam, bm_george, af_bella

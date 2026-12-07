@@ -53,9 +53,10 @@ def _produce(con, cfg, item):
 
     # 1) voiceover per scene -> exact scene timings
     wavs = []
+    voice_cfg = tts.for_item(cfg, item["id"])  # alternates narrators between videos
     for i, s in enumerate(script["scenes"]):
         p = out_dir / f"scene{i}.wav"
-        tts.synth(s["narration"], p, cfg, tone=s.get("tone"))
+        tts.synth(s["narration"], p, voice_cfg, tone=s.get("tone"))
         wavs.append(p)
     pub = RENDER / "public" / str(item["id"])
     pub.mkdir(parents=True, exist_ok=True)
