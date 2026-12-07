@@ -26,13 +26,16 @@ AGENTS = [                    # quick jobs first so a long render never delays p
     ("writer", "rewrite"),
     ("producer", "script"),   # slow (10-30 min per video): capped per run
     ("reviewer", "review"),
+    ("researcher", None),     # every few days: study top explainers + our results, rewrite the learned playbook
+    ("localizer", None),      # dubbed versions of published videos (cloud 'localize' runs)
 ]
 
 STEP_TEXT = {"scout": "researching trending topics", "writer": "writing the script",
              "producer": "making the video", "reviewer": "reviewing the finished video",
-             "publisher": "checking the upload schedule", "monitor": "checking views and stats"}
+             "publisher": "checking the upload schedule", "monitor": "checking views and stats",
+             "researcher": "studying what top explainer videos are doing", "localizer": "making a dubbed version"}
 
-CLAUDE_AGENTS = {"scout", "writer", "producer", "reviewer", "monitor"}
+CLAUDE_AGENTS = {"scout", "writer", "producer", "reviewer", "monitor", "researcher", "localizer"}
 
 def _claude_ok(con, cfg):
     """Check Claude Code answers before agents spend a long timeout on it. Result cached 30 min."""
@@ -68,6 +71,12 @@ def tick():
                 from .agents import scout
                 if not scout._due(con, cfg):
                     continue
+            if name == "researcher":
+                from .agents import researcher
+                if not researcher._due(con, cfg):
+                    continue
+            if name == "localizer" and not (cfg.get("localize") or {}).get("enabled"):
+                continue
             if claude_ok is None:
                 claude_ok = _claude_ok(con, cfg)
             if not claude_ok and name != "monitor":

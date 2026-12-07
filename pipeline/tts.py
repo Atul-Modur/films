@@ -34,22 +34,47 @@ TONES = {
     "matter-of-fact": (0.45, 0.5, 1.0),
 }
 _cb = None
+_cb_mtl = None
 
-def _chatterbox(text, path, v, tone):
-    global _cb
+# Languages the localizer can dub into. Both engines were checked (2026-12-07): Chatterbox Multilingual
+# 0.1.7 supports all of these with voice cloning; Kokoro v1.0 (fallback) speaks them via espeak.
+# lang -> (Kokoro lang code, Kokoro male voice, Kokoro female voice)
+KOKORO_LANG = {
+    "en": ("en-us", "am_michael", "af_heart"),
+    "es": ("es", "em_alex", "ef_dora"),
+    "pt": ("pt-br", "pm_alex", "pf_dora"),
+    "hi": ("hi", "hm_omega", "hf_alpha"),
+    "fr": ("fr-fr", "ff_siwis", "ff_siwis"),   # Kokoro has only a female French voice
+    "it": ("it", "im_nicola", "if_sara"),
+}
+CHATTERBOX_LANG = {"pt": "pt", "es": "es", "hi": "hi", "fr": "fr", "it": "it", "de": "de", "ja": "ja"}
+
+def _chatterbox(text, path, v, tone, lang=None):
+    global _cb, _cb_mtl
     import torch, torchaudio as ta
-    from chatterbox.tts import ChatterboxTTS
-    if _cb is None:
-        dev = "cuda" if torch.cuda.is_available() else "cpu"
-        _cb = ChatterboxTTS.from_pretrained(device=dev)
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
     ex, cw, _ = TONES.get(tone or "", TONES["curious"])
     ex = ex * v.get("emotion", 1.0)
     kw = {"exaggeration": min(1.5, ex), "cfg_weight": cw}
     if v.get("reference_wav"):  # optional: a voice sample YOU own the rights to
         kw["audio_prompt_path"] = str(ROOT / v["reference_wav"])
-    wav = _cb.generate(text, **kw)
-    ta.save(str(path), wav, _cb.sr, encoding="PCM_S", bits_per_sample=16)  # 16-bit: concat() uses the wave module
-    return wav.shape[-1] / _cb.sr
+    if lang and lang != "en":
+        # Chatterbox Multilingual (23 languages) keeps the same cloned narrator in another language.
+        # The narrator clips are English, so cfg_weight 0 stops the English accent carrying over.
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+        if _cb_mtl is None:
+            _cb_mtl = ChatterboxMultilingualTTS.from_pretrained(device=dev)
+        model = _cb_mtl
+        kw["cfg_weight"] = 0.0
+        wav = model.generate(text, language_id=CHATTERBOX_LANG.get(lang, lang), **kw)
+    else:
+        from chatterbox.tts import ChatterboxTTS
+        if _cb is None:
+            _cb = ChatterboxTTS.from_pretrained(device=dev)
+        model = _cb
+        wav = model.generate(text, **kw)
+    ta.save(str(path), wav, model.sr, encoding="PCM_S", bits_per_sample=16)  # 16-bit: concat() uses the wave module
+    return wav.shape[-1] / model.sr
 
 def for_item(cfg, item_id):
     """voice.rotate: videos take turns through the listed voices (one voice per whole video)."""
@@ -59,12 +84,15 @@ def for_item(cfg, item_id):
     v = {**cfg["voice"], **rot[int(item_id) % len(rot)]}
     return {**cfg, "voice": v}
 
-def synth(text, path, cfg, tone=None):
-    """Writes a WAV to path, returns duration in seconds. `tone` is the writer's tag for this line."""
+def synth(text, path, cfg, tone=None, lang=None):
+    """Writes a WAV to path, returns duration in seconds. `tone` is the writer's tag for this line.
+    `lang` (e.g. "es") dubs in another language: same cloned narrator via Chatterbox Multilingual,
+    else the Kokoro voice of the same gender for that language."""
     v = cfg.get("voice", {})
+    lang = None if lang in (None, "", "en") else lang
     if v.get("engine") == "chatterbox":
         try:
-            return _chatterbox(text, path, v, tone)
+            return _chatterbox(text, path, v, tone, lang)
         except Exception:
             if not v.get("fallback_kokoro", True):
                 raise
@@ -75,11 +103,16 @@ def synth(text, path, cfg, tone=None):
                 from kokoro_onnx import Kokoro
                 _kokoro = Kokoro(*_ensure_models())
             speed = v.get("speed", 1.1) * TONES.get(tone or "", (0, 0, 1.0))[2]
-            s, sr = _kokoro.create(text, voice=v.get("voice", "am_michael"), speed=speed)
+            voice, kl = v.get("voice", "am_michael"), "en-us"
+            if lang:
+                kl, male, female = KOKORO_LANG[lang]
+                voice = female if voice[1:2] == "f" else male
+                speed = min(speed, 1.05)  # espeak-based languages sound rushed at English speed
+            s, sr = _kokoro.create(text, voice=voice, speed=speed, lang=kl)
             _write_wav(path, s, sr)
             return len(s) / sr
         except Exception:
-            if not v.get("fallback_windows_voice", True):
+            if lang or not v.get("fallback_windows_voice", True):
                 raise
     import pyttsx3
     eng = pyttsx3.init()

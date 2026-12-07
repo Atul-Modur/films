@@ -2,7 +2,7 @@
 and turns the patterns into briefs for the writer. Also proposes new topic lanes when it
 sees a trend outside our lanes (explore share), which is how the channel adapts."""
 import json, random, time
-from .. import db, llm, strategy, youtube
+from .. import db, learnings, llm, strategy, youtube
 from ..jsonout import parse
 
 READY = True
@@ -57,10 +57,11 @@ Reply with JSON only:
               "hook": "first line, under 12 words", "why_it_could_work": "...",
               "lane": "lane name", "inspired_by": ["trend titles"]}}],
   "new_lane": null or {{"name": "...", "queries": ["...", "..."], "reason": "..."}}}}"""
-    out = parse(llm.ask(prompt, cfg, model_key="scout", system=SYSTEM, con=con))
+    out = parse(llm.ask(prompt, cfg, model_key="scout", system=SYSTEM + learnings.block("scout"), con=con))
     for b in out.get("briefs", []):
         b["patterns"] = out.get("patterns", [])
         b["explore"] = explore
+        b["playbook_version"] = learnings.version()
         iid = db.create_item(con, stage="brief", title=b["topic"], brief=b)
         db.log(con, iid, "scout", f"brief created in lane '{b.get('lane')}'")
     if explore and out.get("new_lane"):
