@@ -16,8 +16,11 @@ style:
   aspect: "1080x1920"
   target_seconds: [60, 90]
 voice:
-  engine: kokoro             # free local voice; falls back to the Windows voice
-  voice: am_michael          # try af_heart, am_adam, bm_george, af_bella
+  engine: chatterbox         # cloned narrator voice (Atul's own "Will" clip); falls back to Kokoro if it fails
+  reference_wav: samples/voice_refs/will_ref.mp3
+  emotion: 1.0               # scales how much the per-line tone tags change delivery
+  fallback_kokoro: true
+  voice: am_michael          # Kokoro fallback voice: af_heart, am_adam, bm_george, af_bella
   speed: 1.1
   fallback_windows_voice: true
 render:
