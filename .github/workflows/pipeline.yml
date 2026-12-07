@@ -43,6 +43,7 @@ jobs:
       STATE_KEY: ${{ secrets.STATE_KEY }}
       VOICE_KEY: ${{ secrets.VOICE_KEY }}
       FILMS_MAX_PRODUCE: "1"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
 

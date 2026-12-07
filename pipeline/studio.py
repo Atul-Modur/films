@@ -14,6 +14,13 @@ RENDER = ROOT / "render"
 VIDEOS = RENDER / "src" / "videos"
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 
+def _now(item, text):
+    try:
+        from . import sync
+        sync.set_now("producer", item["id"], text, step="qa" if "QA" in text else "scene")
+    except Exception:
+        pass
+
 def npx():
     return shutil.which("npx.cmd") or shutil.which("npx") or "npx"
 
@@ -107,6 +114,7 @@ def direct(cfg, con, item, script, props_path, key, notes=None):
 
     @tool("write_scene", "Save the full TSX source of this video's 3D scene (replaces the file).", {"code": str})
     async def write_scene(args):
+        _now(item, "director is writing the 3D scene code")
         scene_file.write_text(args["code"], encoding="utf-8")
         write_registry(key)
         return {"content": [{"type": "text", "text": f"saved {scene_file.name} ({len(args['code'])} chars)"}]}
@@ -114,6 +122,7 @@ def direct(cfg, con, item, script, props_path, key, notes=None):
     @tool("render_stills", "Render frames of the video and return them as images (max 8 per call).",
           {"type": "object", "properties": {"frames": {"type": "array", "items": {"type": "integer"}}}, "required": ["frames"]})
     async def render_stills(args):
+        _now(item, f"director is test-rendering {len(args.get('frames') or [])} frames")
         if not scene_file.exists():
             return {"content": [{"type": "text", "text": "write_scene first"}], "is_error": True}
         content = []
@@ -168,6 +177,7 @@ def visual_check(cfg, con, item, script, props_path, video_path):
 
     @tool("view_frames", "Return the mid-scene frame of every scene, in order.", {})
     async def view_frames(args):
+        _now(item, "visual QA is looking at every scene")
         content = []
         for i, p in enumerate(frames):
             content.append({"type": "text", "text": f"scene {i} narration: \"{script['scenes'][i]['narration']}\""})

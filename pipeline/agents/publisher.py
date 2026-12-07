@@ -29,6 +29,8 @@ def run_item(con, cfg, item):
     video = Path(item["video_path"] or "")
     if not video.exists():  # path saved on another machine (laptop <-> cloud): use this machine's output folder
         video = ROOT / "output" / str(item["id"]) / "video.mp4"
+    from .. import sync
+    sync.set_now("publisher", item["id"], "uploading to YouTube", step="upload")
     yt = build("youtube", "v3", credentials=auth.credentials(), cache_discovery=False)
     body = {
         "snippet": {"title": script["title"][:100], "description": script["description"],

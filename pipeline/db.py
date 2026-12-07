@@ -64,6 +64,7 @@ def update_item(con, item_id, **fields):
     sets = ",".join(f"{k}=?" for k in fields)
     con.execute(f"UPDATE items SET {sets} WHERE id=?", [*fields.values(), item_id])
     con.commit()
+    _live()
 
 def items_in(con, stage):
     return con.execute("SELECT * FROM items WHERE stage=? ORDER BY created_at", (stage,)).fetchall()
@@ -71,6 +72,14 @@ def items_in(con, stage):
 def log(con, item_id, agent, message, level="info"):
     con.execute("INSERT INTO events VALUES (?,?,?,?,?)", (item_id, time.time(), agent, level, message))
     con.commit()
+    _live()
+
+def _live():
+    try:
+        from . import sync
+        sync.soon()
+    except Exception:
+        pass
 
 def log_llm(con, **f):
     f.setdefault("at", time.time())

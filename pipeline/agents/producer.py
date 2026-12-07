@@ -1,8 +1,8 @@
 """Producer: script -> local voiceover -> 3D scene built and self-checked by the director agent ->
 full render -> independent visual QA (with one fix round). Output: output/<id>/video.mp4."""
-import json, subprocess
+import json, subprocess, time
 from pathlib import Path
-from .. import db, tts, studio
+from .. import db, tts, studio, sync
 
 READY = True
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -54,13 +54,19 @@ def _produce(con, cfg, item):
     # 1) voiceover per scene -> exact scene timings
     wavs = []
     voice_cfg = tts.for_item(cfg, item["id"])  # alternates narrators between videos
+    vc = voice_cfg.get("voice", {})
+    narrator = Path(vc.get("reference_wav") or "").stem.replace("_ref", "").title() if vc.get("engine") == "chatterbox" else vc.get("voice")
+    db.log(con, item["id"], "producer", f"voice: recording {len(script['scenes'])} lines ({narrator or 'default'} voice)")
+    t0 = time.time()
     for i, s in enumerate(script["scenes"]):
+        sync.set_now("producer", item["id"], f"recording voice, line {i + 1} of {len(script['scenes'])}", step="voice")
         p = out_dir / f"scene{i}.wav"
         tts.synth(s["narration"], p, voice_cfg, tone=s.get("tone"))
         wavs.append(p)
     pub = RENDER / "public" / str(item["id"])
     pub.mkdir(parents=True, exist_ok=True)
     spans = tts.concat(wavs, pub / "voice.wav")
+    db.log(con, item["id"], "producer", f"voice done: {spans[-1][0] + spans[-1][1]:.0f}s of narration in {time.time() - t0:.0f}s")
     scenes, captions = [], []
     for i, (s, (st, d)) in enumerate(zip(script["scenes"], spans)):
         sf, fr = round(st * FPS), max(FPS, round(d * FPS))
@@ -76,12 +82,18 @@ def _produce(con, cfg, item):
 
     # 2) director agent builds the 3D scene and checks its own stills
     db.log(con, item["id"], "producer", "director agent building 3D scene")
+    sync.set_now("producer", item["id"], "director is building the 3D scene", step="scene")
     studio.direct(cfg, con, item, script, props_path, key)
 
     # 3) full render + independent visual QA; one fix round, then give up (never publish a mismatch)
     rounds = (cfg.get("studio") or {}).get("qa_fix_rounds", 2)
     for attempt in range(rounds + 1):
+        sync.set_now("producer", item["id"], f"rendering the full video ({total} frames)", step="render")
+        db.log(con, item["id"], "producer", f"rendering {total} frames" + (f" (fix round {attempt})" if attempt else ""))
+        t0 = time.time()
         video = _render(cfg, props_path, out_dir, total, key)
+        db.log(con, item["id"], "producer", f"render done in {(time.time() - t0) / 60:.1f} min")
+        sync.set_now("producer", item["id"], "visual QA: checking every scene matches the narration", step="qa")
         report = studio.visual_check(cfg, con, item, script, props_path, video)
         bad = [s for s in report.get("scenes", []) if not s.get("pass")]
         if bad and attempt == rounds:
@@ -100,6 +112,7 @@ def _produce(con, cfg, item):
             return
         if attempt < rounds:
             notes = "\n".join(f"- scene {s['i']}: {s.get('problem', '')} -> {s.get('fix', '')}" for s in bad)
+            sync.set_now("producer", item["id"], f"director fixing {len(bad)} scene(s)", step="scene")
             studio.direct(cfg, con, item, script, props_path, key, notes=notes)
     db.update_item(con, item["id"], stage="parked", video_path=str(video),
                    review_notes="Visual QA failed: " + "; ".join(f"scene {s['i']}: {s.get('problem', '')}" for s in bad))

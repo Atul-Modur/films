@@ -57,6 +57,15 @@ def prune():
     """Keep thumbnails and props for the dashboard; delete video/audio of uploaded or finished items."""
     db, out = ROOT / "data" / "pipeline.db", ROOT / "output"
     (ROOT / "data" / "runner.lock").unlink(missing_ok=True)
+    now = ROOT / "data" / "now.json"
+    if now.exists():  # the run was cut off mid-step: clear "now making" on the dashboard
+        now.unlink()
+        try:
+            sys.path.insert(0, str(ROOT))
+            from pipeline import config, sync  # noqa: F401  (config loads .env)
+            sync.push()
+        except Exception:
+            pass
     if not (db.exists() and out.exists()):
         return
     con = sqlite3.connect(db)

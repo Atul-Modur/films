@@ -5,6 +5,14 @@ from . import db, config, strategy
 
 ROOT = Path(__file__).resolve().parent.parent
 
+def _now():
+    import json
+    p = ROOT / "data" / "now.json"
+    try:
+        return json.loads(p.read_text()) if p.exists() else None
+    except Exception:
+        return None
+
 def build(with_thumbs=False):
     cfg, con = config.load(), db.connect()
     rows = lambda q, *a: [dict(r) for r in con.execute(q, a)]
@@ -52,7 +60,8 @@ def build(with_thumbs=False):
         "strategy": strategy.load(cfg),
         "trends": rows("SELECT title, channel, views, views_per_hour, duration_s FROM trends ORDER BY views_per_hour DESC LIMIT 12"),
         "events": rows("SELECT e.at, e.agent, e.level, e.message, e.item_id, i.title FROM events e "
-                       "LEFT JOIN items i ON i.id=e.item_id ORDER BY e.at DESC LIMIT 60"),
+                       "LEFT JOIN items i ON i.id=e.item_id ORDER BY e.at DESC LIMIT 200"),
+        "now": _now(),
         "config": {"privacy": cfg["publish"]["privacy"], "uploads_per_day": cfg["limits"]["uploads_per_day"],
                    "niche": cfg["channel"]["niche"]},
     }

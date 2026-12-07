@@ -28,6 +28,10 @@ AGENTS = [                    # quick jobs first so a long render never delays p
     ("reviewer", "review"),
 ]
 
+STEP_TEXT = {"scout": "researching trending topics", "writer": "writing the script",
+             "producer": "making the video", "reviewer": "reviewing the finished video",
+             "publisher": "checking the upload schedule", "monitor": "checking views and stats"}
+
 CLAUDE_AGENTS = {"scout", "writer", "producer", "reviewer", "monitor"}
 
 def _claude_ok(con, cfg):
@@ -74,6 +78,8 @@ def tick():
             continue
         if not getattr(mod, "READY", False):
             continue
+        from . import sync
+        sync.set_now(name, None, STEP_TEXT.get(name, name))
         try:
             if stage is None:
                 mod.run(con, cfg)
@@ -82,6 +88,7 @@ def tick():
                 if name == "producer" and max_produce:
                     items = items[:max_produce]  # cap renders per run to fit the cloud's free minutes
                 for item in items:
+                    sync.set_now(name, item["id"], STEP_TEXT.get(name, name))
                     mod.run_item(con, cfg, item)
         except Exception:
             db.log(con, None, name, traceback.format_exc(), level="error")
@@ -98,9 +105,12 @@ def main():
         return
     LOCK.write_text(str(os.getpid()))
     try:
+        from . import sync
+        sync.set_now("runner", None, "run started", run={"started": time.time(), "mode": os.getenv("MODE", "local"),
+                                                         "url": os.getenv("RUN_URL")})
         tick()
         try:
-            from . import sync
+            sync.set_now()
             sync.push()
         except Exception:
             db.log(db.connect(), None, "sync", traceback.format_exc()[-800:], level="error")

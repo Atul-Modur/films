@@ -30,10 +30,19 @@ td{padding:6px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:midd
 .pill{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line)}.pill.private{background:#5a3b12;color:var(--accent)}.pill.public{background:#123f2c;color:var(--good)}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:860px;width:92vw}
 dialog video{max-height:70vh;border-radius:8px;background:#000}dialog .d{display:flex;gap:18px}dialog pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
+.now{border:1px solid var(--line)}.now.on{border-color:var(--accent)}
+.nowline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:16px}.nowline b{color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);display:inline-block}.on .dot{background:var(--accent);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.vid{background:var(--bg);border-radius:10px;padding:12px;margin-top:12px}.vid .t{font-weight:600;margin-bottom:8px}
+.steps{display:flex;gap:6px;flex-wrap:wrap}.step{font-size:12px;padding:4px 9px;border-radius:12px;background:var(--panel);color:var(--muted)}
+.step.done{color:var(--good)}.step.cur{background:var(--accent);color:var(--bg);font-weight:600}.step.bad{color:var(--warn)}
+.feed .agent{display:inline-block;min-width:74px;color:var(--accent)}.feed div.fresh{background:rgba(255,200,69,.08)}
 button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
 </style></head><body>
 <header><h1>Films pipeline</h1><span class="meta" id="meta"></span><a href="/api/logout">Sign out</a></header>
 <main>
+<section class="now" id="nowSec"><h2>Now making <small id="nowMeta"></small></h2><div id="nowBody" class="muted">Loading…</div><div id="vids"></div></section>
 <section class="needs" id="needs" hidden><h2>Needs you</h2><ul id="needsList"></ul></section>
 <div class="tiles" id="tiles"></div>
 <section><h2>Pipeline <small>where every video is right now</small></h2><div class="board" id="board"></div></section>
@@ -45,7 +54,7 @@ button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;
  <section><h2>Topic strategy <small>share of new videos per lane, adapts to performance</small></h2><table id="lanes"></table>
   <h2 style="margin-top:16px">Trending right now <small>what the scout saw last</small></h2><table id="trends"></table></section>
 </div>
-<section><h2>Activity</h2><div class="log" id="log"></div></section>
+<section><h2>Live feed <small>everything the pipeline does, newest first</small></h2><div class="log feed" id="log" style="max-height:480px"></div></section>
 </main>
 <div id="tip"></div>
 <dialog id="dlg"><button class="x" onclick="dlg.close()">×</button><div id="dbody"></div></dialog>
@@ -56,11 +65,33 @@ const usd=n=>n==null?'–':'$'+Number(n).toFixed(2);
 const ago=t=>{if(!t)return'never';const s=Date.now()/1000-t;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<172800?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
 const LABEL={brief:'Brief',script:'Script',producing:'Producing',review:'Review',scheduled:'Scheduled',live:'Live',rewrite:'Rewrite',done:'Done',parked:'Parked',failed:'Failed'};
 let S=null;
+const STEPS=[['research','Research'],['script','Script'],['voice','Voice'],['scene','3D scene'],['render','Render'],['qa','Visual QA'],['review','Review'],['upload','Upload'],['stats','Stats']];
+const ORDER=['brief','script','producing','review','scheduled','live','done'];
+function stepsFor(i){
+ const ev=S.events.filter(e=>e.item_id===i.id).map(e=>e.agent+': '+e.message), has=re=>ev.some(m=>re.test(m)), at=st=>ORDER.indexOf(i.stage)>=ORDER.indexOf(st);
+ const d={research:true, script:at('script')||has(/script written/), voice:has(/voice done/)||at('review'), scene:has(/rendering \d+ frames|visual QA/)||at('review'),
+  render:has(/render done/)||at('review'), qa:has(/visual QA: (\d+)\/\1 |accepted with one/)||at('review'), review:at('scheduled'), upload:at('live'), stats:has(/^monitor: \d+h:/)};
+ if(i.stage==='rewrite'){d.script=false}
+ let cur=(S.now&&S.now.item_id===i.id&&S.now.step)||null;
+ if(!cur&&S.now&&S.now.item_id===i.id){cur={writer:'script',reviewer:'review',publisher:'upload',monitor:'stats',scout:'research'}[S.now.agent]||null}
+ return STEPS.map(([k,l])=>`<span class="step ${k===cur?'cur':d[k]?'done':''}">${d[k]&&k!==cur?'✓ ':''}${l}</span>`).join('')}
+function renderNow(){
+ const n=S.now, on=!!n; $('nowSec').classList.toggle('on',on);
+ if(on){const it=n.item_id?S.items.find(x=>x.id===n.item_id):null, r=n.run||{};
+  $('nowBody').innerHTML=`<div class="nowline"><span class="dot"></span><b>${esc(n.agent)}</b> ${esc(n.text)} ${it?`· <span>#${it.id} ${esc(it.title||'')}</span>`:''} <span class="muted">· for ${ago(n.since).replace(' ago','')}</span></div>`;
+  $('nowMeta').innerHTML=`${r.mode?esc(r.mode)+' run':'run'} started ${ago(r.started)}${r.url?` · <a style="color:var(--muted)" href="${esc(r.url)}" target="_blank">GitHub run</a>`:''}`}
+ else{$('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Idle. Next run: videos are made around 5 AM and 9 AM, uploads go out around 3 PM and 7 PM.</span></div>';$('nowMeta').textContent=''}
+ const act=S.items.filter(i=>['brief','script','producing','review','scheduled','rewrite'].includes(i.stage)||(n&&n.item_id===i.id))
+  .sort((a,b)=>(n&&b.id===n.item_id)-(n&&a.id===n.item_id)||ORDER.indexOf(b.stage)-ORDER.indexOf(a.stage));
+ $('vids').innerHTML=act.slice(0,8).map(i=>`<div class="vid"><div class="t">#${i.id} ${esc(i.title||'Untitled')} <span class="muted" style="font-weight:400">· ${LABEL[i.stage]} · updated ${ago(i.updated_at)}</span></div><div class="steps">${stepsFor(i)}</div></div>`).join('')}
+let seen=0;
+
 function tip(el,html){el.onmousemove=e=>{const t=$('tip');t.innerHTML=html;t.style.display='block';t.style.left=e.clientX+12+'px';t.style.top=e.clientY+12+'px'};el.onmouseleave=()=>$('tip').style.display='none'}
 async function load(){
  const r=await fetch('/api/state');if(r.status===401){location='/login';return}S=await r.json();if(S.empty){$('meta').textContent='Waiting for the first pipeline run to sync…';return}render()}
 function render(){
  $('meta').textContent=`${S.config.niche} · uploads ${S.config.privacy} · up to ${S.config.uploads_per_day}/day · last activity ${ago(S.last_activity)} · last synced ${ago(S.synced_at)}`;
+ renderNow();
  $('needs').hidden=!S.needs.length;$('needsList').innerHTML=S.needs.map(n=>`<li>${esc(n.text)} ${n.link?`<a href="${esc(n.link)}" target="_blank">Open</a>`:''}</li>`).join('');
  const live=S.items.filter(i=>i.stage==='live'||i.stage==='done'), views=live.reduce((a,i)=>a+(i.metrics?.views||0),0);
  const inflight=S.items.filter(i=>['brief','script','producing','review','scheduled','rewrite'].includes(i.stage)).length;
@@ -88,7 +119,8 @@ function render(){
  const lanes=[...S.strategy.lanes].sort((a,b)=>b.weight-a.weight);
  $('lanes').innerHTML=lanes.map(l=>`<tr><td>${esc(l.name)}${l.why?` <span class="pill" title="${esc(l.why)}">new</span>`:''}</td><td style="width:45%"><div class="hbar"><i style="width:${l.weight*100}%"></i></div></td><td class="n">${Math.round(l.weight*100)}%</td></tr>`).join('');
  $('trends').innerHTML='<tr><th>Title</th><th class="n">Views/hr</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views_per_hour)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="muted">The scout hasn\'t run yet.</td></tr>');
- $('log').innerHTML=S.events.map(e=>`<div class="${e.level}"><span class="muted">${new Date(e.at*1000).toLocaleString()} · ${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
+ $('log').innerHTML=S.events.map(e=>`<div class="${e.level}${e.at>seen&&seen?' fresh':''}"><span class="muted">${new Date(e.at*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span> <span class="agent">${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
+ seen=Math.max(seen,...S.events.map(e=>e.at),0);
 }
 function openItem(id){const i=S.items.find(x=>x.id===id);const m=i.metrics;
  $('dbody').innerHTML=`<h2>#${i.id} ${esc(i.title)}</h2><div class="d">${i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}" width="160" style="border-radius:8px">`:''}
@@ -97,5 +129,6 @@ function openItem(id){const i=S.items.find(x=>x.id===id);const m=i.metrics;
  <p><b>Review attempts:</b> ${i.review_attempts}</p>${i.review_notes?`<p><b>Notes</b></p><pre>${esc(i.review_notes)}</pre>`:''}
  <p><b>History</b></p><pre>${S.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n')||'–'}</pre></div></div>`;
  $('dlg').showModal()}
-load();setInterval(load,30000);
+async function loop(){try{await load()}catch(e){} setTimeout(loop,S&&S.now?8000:45000)}
+loop();
 </script></body></html>
