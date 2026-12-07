@@ -18,14 +18,14 @@ if os.name == "nt":
 LOCK = Path(__file__).resolve().parent.parent / "data" / "runner.lock"
 
 # (module, stage it consumes)
-AGENTS = [
-    ("scout", None),          # creates new briefs
-    ("writer", "brief"),
-    ("producer", "script"),
-    ("reviewer", "review"),
+AGENTS = [                    # quick jobs first so a long render never delays posting or stats
     ("publisher", "scheduled"),
     ("monitor", "live"),
+    ("scout", None),          # creates new briefs
+    ("writer", "brief"),
     ("writer", "rewrite"),
+    ("producer", "script"),   # slow (10-30 min per video): capped per run
+    ("reviewer", "review"),
 ]
 
 CLAUDE_AGENTS = {"scout", "writer", "producer", "reviewer", "monitor"}
@@ -53,7 +53,7 @@ def tick():
     con = db.connect()
     claude_ok = None
     only = _agent_filter()
-    max_produce = int(os.getenv("FILMS_MAX_PRODUCE", "0") or 0)  # 0 = no cap
+    max_produce = int(os.getenv("FILMS_MAX_PRODUCE", "0") or 0) or cfg.get("limits", {}).get("max_produce_per_run", 1)
     for name, stage in AGENTS:
         if only and name not in only:
             continue

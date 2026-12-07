@@ -54,9 +54,13 @@ def _run_agent(cfg, con, item_id, system, prompt, tools, model, max_turns, timeo
                                   create_sdk_mcp_server)
     server = create_sdk_mcp_server("studio", tools=tools)
     names = [f"mcp__studio__{t.name}" for t in tools]
+    err_tail = []
+    def on_stderr(line):  # keep the CLI's own error output so failures are diagnosable
+        err_tail.append(line)
+        del err_tail[:-40]
     opts = ClaudeAgentOptions(model=model, system_prompt=system, max_turns=max_turns, tools=[], allowed_tools=names,
                               mcp_servers={"studio": server}, setting_sources=[], env={"ANTHROPIC_API_KEY": ""},
-                              cwd=str(ROOT))
+                              cwd=str(ROOT), stderr=on_stderr)
     async def go():
         result, text = None, ""
         with anyio.fail_after(timeout):
@@ -72,15 +76,25 @@ def _run_agent(cfg, con, item_id, system, prompt, tools, model, max_turns, timeo
     try:
         res, text = anyio.run(go)
     except Exception as e:
+        detail = f"{e} | stderr: {' / '.join(err_tail)[-1200:]}"
         db.log_llm(con, item_id=item_id, agent="studio", backend="subscription-sdk", model=model, ok=0,
-                   error=str(e)[:500], duration_ms=int((time.time() - t0) * 1000))
-        raise
+                   error=detail[:1500], duration_ms=int((time.time() - t0) * 1000))
+        raise RuntimeError(detail) from e
     u = (res.usage if res else None) or {}
     db.log_llm(con, item_id=item_id, agent="studio", backend="subscription-sdk", model=model, ok=int(bool(res) and not res.is_error),
                input_tokens=u.get("input_tokens"), output_tokens=u.get("output_tokens"),
                cache_read_tokens=u.get("cache_read_input_tokens"), cost_usd=getattr(res, "total_cost_usd", None),
                duration_ms=int((time.time() - t0) * 1000))
     return (res.result if res and res.result else text) or ""
+
+def _with_retry(fn, *a, **kw):
+    """The Claude CLI occasionally dies mid-session (e.g. exit 129). Retry once before failing the item."""
+    try:
+        return fn(*a, **kw)
+    except Exception as e:
+        db.log(a[1], a[2] if isinstance(a[2], int) else None, "studio", f"agent crashed, retrying once: {str(e)[:300]}", level="warn")
+        time.sleep(20)
+        return fn(*a, **kw)
 
 def direct(cfg, con, item, script, props_path, key, notes=None):
     """Run the director agent until it reports every scene passing. Returns its JSON report."""
@@ -124,6 +138,7 @@ Scenes:
 
 {fix}
 {cont}
+{"Change ONLY the failing scenes listed above; keep everything that already works exactly as it is. Re-check just those scenes with render_stills." if notes else ""}
 Here is a finished example scene in our kit (a toilet tank), for style and technique only -- build your own object:
 ```tsx
 {example}
@@ -131,7 +146,7 @@ Here is a finished example scene in our kit (a toilet tank), for style and techn
     system = (PROMPTS / "director.md").read_text(encoding="utf-8") + "\n\n# House style guide (follow it)\n" + \
         (PROMPTS / "style_guide.md").read_text(encoding="utf-8")
     st = cfg.get("studio", {})
-    text = _run_agent(cfg, con, item["id"], system, prompt, [write_scene, render_stills],
+    text = _with_retry(_run_agent, cfg, con, item["id"], system, prompt, [write_scene, render_stills],
                       cfg["models"].get("director", cfg["models"]["writer"]), st.get("max_turns", 40), st.get("timeout_s", 2400))
     if not scene_file.exists():
         raise RuntimeError("director agent did not write a scene")
@@ -160,7 +175,7 @@ def visual_check(cfg, con, item, script, props_path, video_path):
         return {"content": content}
 
     system = (PROMPTS / "visual_check.md").read_text(encoding="utf-8")
-    text = _run_agent(cfg, con, item["id"], system, f"Video: \"{script['title']}\". Check all {len(frames)} scenes.",
+    text = _with_retry(_run_agent, cfg, con, item["id"], system, f"Video: \"{script['title']}\". Check all {len(frames)} scenes.",
                       [view_frames], cfg["models"]["reviewer"], 6, 900)
     report = parse(text)
     (Path(props_path).parent / "visual_check.json").write_text(json.dumps(report, indent=1), encoding="utf-8")

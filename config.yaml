@@ -27,10 +27,11 @@ render:
 studio:
   max_turns: 40              # director agent tool calls per pass
   timeout_s: 2400
-  qa_fix_rounds: 1
+  qa_fix_rounds: 2
 limits:
   uploads_per_day: 2          # quota allows ~4-5; keep headroom for research
   max_review_attempts: 3
+  max_produce_per_run: 1      # videos built per run (each takes 10-30 min)
 llm:
   backend: subscription     # 'subscription' = your Claude plan via Claude Code; 'api' = API key
   fallback_to_api: false    # true = use ANTHROPIC_API_KEY if the plan call fails

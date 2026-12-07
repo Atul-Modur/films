@@ -13,11 +13,14 @@ LINES = [
     ("Press the handle, and a chain lifts a rubber door called the flapper.", "calm"),
     ("And that's the trick: a float, rising just high enough to shut its own water off!", "excited"),
 ]
+# Reference clips are Atul's own narrator voices (he confirmed rights to use them).
 STYLES = {
-    "A_chatterbox_storyteller": {"engine": "chatterbox", "emotion": 1.0},
-    "B_chatterbox_calm": {"engine": "chatterbox", "emotion": 0.6},
-    "C_chatterbox_hype": {"engine": "chatterbox", "emotion": 1.35},
+    "D_will_clone": {"engine": "chatterbox", "emotion": 1.0, "reference_wav": "samples/voice_refs/will_ref.mp3"},
+    "E_jessa_clone": {"engine": "chatterbox", "emotion": 1.0, "reference_wav": "samples/voice_refs/jessa_ref.mp3"},
+    "A_chatterbox_default": {"engine": "chatterbox", "emotion": 1.0},
 }
+if len(sys.argv) > 1:  # e.g. voice_samples.py D_will_clone
+    STYLES = {k: v for k, v in STYLES.items() if k in sys.argv[1:]}
 out = Path(__file__).resolve().parent.parent / "samples" / "voices"
 out.mkdir(parents=True, exist_ok=True)
 cfg = config.load()
