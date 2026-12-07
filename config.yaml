@@ -33,7 +33,7 @@ render:
 studio:
   max_turns: 40              # director agent tool calls per pass
   timeout_s: 2400
-  qa_fix_rounds: 2
+  qa_fix_rounds: 3         # QA runs on stills, so fix rounds are cheap; one full render at the end
 limits:
   uploads_per_day: 2          # quota allows ~4-5; keep headroom for research
   max_review_attempts: 3

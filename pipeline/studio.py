@@ -49,6 +49,33 @@ def still(cfg, props_path, frame, out_path, scale=0.4):
         return (r.stderr or r.stdout)[-2500:]
     return None
 
+def stills(cfg, props_path, frames, out_dir, scale=0.4):
+    """Render several frames in one bundle/browser session (render/stills.mjs). Returns (paths, error).
+    Falls back to one `remotion still` per frame if the fast script can't run (e.g. packages not installed yet)."""
+    out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    r = cfg.get("render") or {}
+    node = shutil.which("node") or "node"
+    try:
+        p = subprocess.run([node, "stills.mjs", str(Path(props_path).resolve()), str(out_dir.resolve()), str(scale), r.get("gl", "angle"),
+                            r.get("browser_executable") or "-", *[str(f) for f in frames]],
+                           cwd=RENDER, capture_output=True, text=True, timeout=300 + 60 * len(frames))
+        last = (p.stdout.strip().splitlines() or ["{}"])[-1]
+        res = json.loads(last) if last.startswith("{") else {"error": (p.stderr or p.stdout)[-2500:]}
+    except Exception as e:
+        res = {"error": str(e)}
+    if res.get("error") and ("Cannot find" in res["error"] or "ERR_MODULE_NOT_FOUND" in res["error"] or not res.get("ok") and "stills.mjs" in res["error"]):
+        paths = []
+        for fr in frames:  # slow fallback
+            pth = out_dir / f"f{fr}.jpg"
+            err = still(cfg, props_path, fr, pth, scale)
+            if err:
+                return paths, f"Render failed at frame {fr}:\n{err}"
+            paths.append(pth)
+        return paths, None
+    if res.get("error"):
+        return [out_dir / f"f{fr}.jpg" for fr in res.get("ok", [])], res["error"][-2500:]
+    return [out_dir / f"f{fr}.jpg" for fr in frames], None
+
 def mid_frames(props):
     return [s["start"] + int(s["frames"] * 0.6) for s in props["scenes"]]
 
@@ -125,12 +152,12 @@ def direct(cfg, con, item, script, props_path, key, notes=None):
         _now(item, f"director is test-rendering {len(args.get('frames') or [])} frames")
         if not scene_file.exists():
             return {"content": [{"type": "text", "text": "write_scene first"}], "is_error": True}
+        frs = [int(x) for x in args["frames"][:8]]
+        paths, err = stills(cfg, props_path, frs, stills_dir)
+        if err:
+            return {"content": [{"type": "text", "text": f"Render failed:\n{err}"}], "is_error": True}
         content = []
-        for fr in args["frames"][:8]:
-            p = stills_dir / f"f{fr}.jpg"
-            err = still(cfg, props_path, fr, p)
-            if err:
-                return {"content": [{"type": "text", "text": f"Render failed at frame {fr}:\n{err}"}], "is_error": True}
+        for fr, p in zip(frs, paths):
             content += [{"type": "text", "text": f"frame {fr}:"}, _img(p)]
         return {"content": content}
 
@@ -153,7 +180,9 @@ Here is a finished example scene in our kit (a toilet tank), for style and techn
 {example}
 ```"""
     system = (PROMPTS / "director.md").read_text(encoding="utf-8") + "\n\n# House style guide (follow it)\n" + \
-        (PROMPTS / "style_guide.md").read_text(encoding="utf-8")
+        (PROMPTS / "style_guide.md").read_text(encoding="utf-8") + \
+        "\n\n# QA rubric the independent reviewer uses on your mid-scene frames (score yourself the same way)\n" + \
+        (PROMPTS / "visual_check.md").read_text(encoding="utf-8").split("Call view_frames first.")[0]
     st = cfg.get("studio", {})
     text = _with_retry(_run_agent, cfg, con, item["id"], system, prompt, [write_scene, render_stills],
                       cfg["models"].get("director", cfg["models"]["writer"]), st.get("max_turns", 40), st.get("timeout_s", 2400))
@@ -161,19 +190,31 @@ Here is a finished example scene in our kit (a toilet tank), for style and techn
         raise RuntimeError("director agent did not write a scene")
     return text
 
-def visual_check(cfg, con, item, script, props_path, video_path):
-    """Independent QA: extract the mid-scene frames from the final video and have Claude judge each."""
+def visual_check(cfg, con, item, script, props_path, video_path=None):
+    """Independent QA: Claude judges the mid-scene frame of every scene against its narration line.
+    Frames come from stills of the current scene file (cheap; same pixels the final render will have),
+    or are extracted from a finished video when video_path is given."""
     from claude_agent_sdk import tool
     from .jsonout import parse
-    props_path, video_path = Path(props_path).resolve(), Path(video_path).resolve()
+    props_path = Path(props_path).resolve()
     props = json.loads(Path(props_path).read_text(encoding="utf-8"))
     out_dir = Path(props_path).parent / "qa"; out_dir.mkdir(exist_ok=True)
     frames = []
-    for i, fr in enumerate(mid_frames(props)):
-        p = out_dir / f"scene{i}.jpg"
-        subprocess.run([npx(), "remotion", "ffmpeg", "-y", "-v", "error", "-ss", f"{fr / props['fps']:.2f}", "-i", str(video_path),
-                        "-frames:v", "1", "-vf", "scale=432:-1", "-q:v", "4", str(p)], cwd=RENDER, capture_output=True, timeout=120)
-        frames.append(p)
+    if video_path:
+        video_path = Path(video_path).resolve()
+        for i, fr in enumerate(mid_frames(props)):
+            p = out_dir / f"scene{i}.jpg"
+            subprocess.run([npx(), "remotion", "ffmpeg", "-y", "-v", "error", "-ss", f"{fr / props['fps']:.2f}", "-i", str(video_path),
+                            "-frames:v", "1", "-vf", "scale=432:-1", "-q:v", "4", str(p)], cwd=RENDER, capture_output=True, timeout=120)
+            frames.append(p)
+    else:
+        _now(item, "visual QA: rendering the middle frame of every scene")
+        for old_f in out_dir.glob("f*.jpg"):
+            old_f.unlink()
+        paths, err = stills(cfg, props_path, mid_frames(props), out_dir)
+        if err:
+            raise RuntimeError(f"QA stills failed: {err[-800:]}")
+        frames = paths
 
     @tool("view_frames", "Return the mid-scene frame of every scene, in order.", {})
     async def view_frames(args):

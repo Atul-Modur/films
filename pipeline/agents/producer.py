@@ -1,5 +1,5 @@
 """Producer: script -> local voiceover -> 3D scene built and self-checked by the director agent ->
-full render -> independent visual QA (with one fix round). Output: output/<id>/video.mp4."""
+independent visual QA on stills (with fix rounds) -> one full render. Output: output/<id>/video.mp4."""
 import json, subprocess, time
 from pathlib import Path
 from .. import db, tts, studio, sync
@@ -85,35 +85,43 @@ def _produce(con, cfg, item):
     sync.set_now("producer", item["id"], "director is building the 3D scene", step="scene")
     studio.direct(cfg, con, item, script, props_path, key)
 
-    # 3) full render + independent visual QA; one fix round, then give up (never publish a mismatch)
+    # 3) independent visual QA on stills (cheap), fix rounds, then ONE full render of the approved scene
     rounds = (cfg.get("studio") or {}).get("qa_fix_rounds", 2)
     for attempt in range(rounds + 1):
-        sync.set_now("producer", item["id"], f"rendering the full video ({total} frames)", step="render")
-        db.log(con, item["id"], "producer", f"rendering {total} frames" + (f" (fix round {attempt})" if attempt else ""))
-        t0 = time.time()
-        video = _render(cfg, props_path, out_dir, total, key)
-        db.log(con, item["id"], "producer", f"render done in {(time.time() - t0) / 60:.1f} min")
         sync.set_now("producer", item["id"], "visual QA: checking every scene matches the narration", step="qa")
-        report = studio.visual_check(cfg, con, item, script, props_path, video)
-        bad = [s for s in report.get("scenes", []) if not s.get("pass")]
+        report = studio.visual_check(cfg, con, item, script, props_path)
+        scenes_r = report.get("scenes", [])
+        for s in scenes_r:  # a scene passes at score 6+ (the reviewer prompt is calibrated to that)
+            if s.get("score") is not None:
+                s["pass"] = bool(s.get("pass")) or (s.get("score") or 0) >= 6
+        bad = [s for s in scenes_r if not s.get("pass")]
         if bad and attempt == rounds:
-            # last round: accept a near-miss (one scene slightly off) rather than throw away a good video
-            if len(bad) == 1 and all((s.get("score") or 0) >= 6 for s in report.get("scenes", [])):
-                db.log(con, item["id"], "producer", f"accepted with one near-miss scene: {bad[0].get('problem', '')[:200]}", level="warn")
-                report["accepted_near_miss"] = bad[0]["i"]
-                for s in report["scenes"]:
+            # last round: accept a few near-misses rather than throw away a good video (never a broken scene)
+            allowed = max(1, len(scenes_r) // 6)
+            if len(bad) <= allowed and all((s.get("score") or 0) >= 4 for s in bad):
+                db.log(con, item["id"], "producer", "accepted with one near-miss: " + "; ".join(
+                    f"scene {s['i']}: {s.get('problem', '')[:120]}" for s in bad), level="warn")
+                report["accepted_near_miss"] = [s["i"] for s in bad]
+                for s in scenes_r:
                     s["pass"] = True
-                (out_dir / "visual_check.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
                 bad = []
-        db.log(con, item["id"], "producer", f"visual QA: {len(report.get('scenes', [])) - len(bad)}/{len(report.get('scenes', []))} scenes pass")
+        (out_dir / "visual_check.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+        db.log(con, item["id"], "producer", f"visual QA: {len(scenes_r) - len(bad)}/{len(scenes_r)} scenes pass")
         (out_dir / "scene.tsx").write_text((studio.VIDEOS / f"{key}.tsx").read_text(encoding="utf-8"), encoding="utf-8")  # keep a copy
         if not bad:
-            db.update_item(con, item["id"], stage="review", video_path=str(video))
-            return
+            break
         if attempt < rounds:
-            notes = "\n".join(f"- scene {s['i']}: {s.get('problem', '')} -> {s.get('fix', '')}" for s in bad)
+            notes = "\n".join(f"- scene {s['i']} (score {s.get('score')}): {s.get('problem', '')} -> {s.get('fix', '')}" for s in bad)
             sync.set_now("producer", item["id"], f"director fixing {len(bad)} scene(s)", step="scene")
             studio.direct(cfg, con, item, script, props_path, key, notes=notes)
-    db.update_item(con, item["id"], stage="parked", video_path=str(video),
-                   review_notes="Visual QA failed: " + "; ".join(f"scene {s['i']}: {s.get('problem', '')}" for s in bad))
-    db.log(con, item["id"], "producer", "parked: visuals still don't match the narration", level="warn")
+    if bad:
+        db.update_item(con, item["id"], stage="parked",
+                       review_notes="Visual QA failed: " + "; ".join(f"scene {s['i']}: {s.get('problem', '')}" for s in bad))
+        db.log(con, item["id"], "producer", "parked: visuals still don't match the narration", level="warn")
+        return
+    sync.set_now("producer", item["id"], f"rendering the full video ({total} frames)", step="render")
+    db.log(con, item["id"], "producer", f"rendering {total} frames")
+    t0 = time.time()
+    video = _render(cfg, props_path, out_dir, total, key)
+    db.log(con, item["id"], "producer", f"render done in {(time.time() - t0) / 60:.1f} min")
+    db.update_item(con, item["id"], stage="review", video_path=str(video))

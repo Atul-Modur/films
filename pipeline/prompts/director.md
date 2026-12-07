@@ -20,32 +20,58 @@ continuous 3D world with a moving camera, like a Branch Education / Kurzgesagt-s
 
 ## Technical rules
 - Export exactly: `export const Scene: React.FC<{scenes: Beat[]}> = ({scenes}) => {...}` in the file.
-- Import from '../kit3d' (Stage3D, Label, Stream, Ceramic, Rubber, Plastic, Metal, Water, C, glow,
-  prog, track, track3, pulse, fadeInOut, sceneAt, Beat), from 'three', from '@react-three/drei'
+- Import from '../kit3d' (Stage3D, Label, Stream, Person, Ceramic, Rubber, Plastic, Metal, Water, C, glow,
+  prog, track, track3, pulse, fadeInOut, sceneAt, frameShot, camTrack, Beat, Shot), from 'three', from '@react-three/drei'
   (RoundedBox, etc.) and `useCurrentFrame` from 'remotion'. Nothing else (no external models,
   textures, fonts or network loads).
 - ALL motion is a pure function of `useCurrentFrame()` and `scenes` (use track/track3/prog).
   Never use useFrame, Math.random, Date, or state.
 - Scene i runs from scenes[i].start for scenes[i].frames frames. `track(S, f, init, [[i, a, b, value], ...])`
   moves a value during fractions a..b of scene i and holds it afterwards (keys in time order).
-- Camera: `<Stage3D pos={track3(...)} look={track3(...)}>` -- choreograph it per scene: wide establishing
-  shot first, then push in to the parts, then a wide payoff shot at the end.
+- Camera: build shots with `frameShot(center, width, yaw, pitch, fill)` and move between them with
+  `const cam = camTrack(scenes, f, firstShot, [[i, a, b, shot], ...]); <Stage3D pos={cam.pos} look={cam.look}>`.
+  frameShot does the framing maths for the tall 9:16 frame (whose horizontal view is only ~18 degrees wide),
+  so the subject fills the middle band. Do not hand-place camera positions. Wide establishing shot first,
+  push in to the parts, wide payoff shot at the end.
 - Cutaways: a THREE.Plane in `clip` props of kit materials (renderer clipping is enabled).
 - Units: about 1 unit = 40 cm; floor at y = 0.
 
 ## Kit reference
 - Stage3D({pos, look, fov=32, floorY=0, children}) -- lights, background, floor, soft shadows.
+- frameShot(center, width, yaw=25, pitch=15, fill=0.8) -> {pos, look}: width = how wide the framed thing is in
+  world units. Whole object: width = its full width. Close-up on a part: width = that part's width x ~1.6.
+- camTrack(scenes, f, firstShot, [[i, a, b, shot], ...]) -> {pos, look} for Stage3D.
+- Person({position, rotationY, height=4.2, shirt, pants, armL, armR, lean, glowOn}) -- a clean stylised human.
+  Use it for ANY person (users, workers, cashiers, crowds). Never pawns, cones or capsules as people.
 - Label({at:[x,y,z], text, show:0..1, dx, dy}) -- dot on the part + leader line + pill, offset dx/dy px on screen.
 - Stream({points:[[x,y,z],...], on:0..1, f, radius, speed, color}) -- flowing liquid/air/electricity along a path.
 - Materials: <Ceramic/>, <Rubber/>, <Plastic color/>, <Metal color/>, <Water/>; each accepts clip, and
   {...glow(x)} for the highlight glow (x 0..1). Palette C: bg, ceramic, water, rubber, accent, metal, dark, plastic, cool.
 - fadeInOut(S, f, i, a, b) -> 0..1 visibility during scene i (use for Label.show and glow).
 
+## Getting it right first time (these are why past videos failed QA)
+- RECOGNITION SHEET: before modelling, write down the 4-6 features a stranger uses to recognise the object
+  in one second, with rough real proportions. Example, graphics card: long flat board ~4:1:0.5, shroud
+  with 2-3 large round fans with visible blades, metal backplate, gold edge-connector fingers along the
+  bottom edge, metal bracket with display ports on one short end. Model EVERY feature on the list; a
+  plain slab with fans on it is not a graphics card. Get the proportions right; they matter more than detail.
+- FRAMING: the subject of each scene fills 60-85% of the frame width and sits centred in the middle band.
+  Never a small object in a big empty frame, never off-centre, never behind the headline or captions.
+- LABELS: the dot sits on the part's surface; the pill goes into empty space beside the object (point dx
+  toward the nearer frame edge, |dx| 180-320, |dy| up to 200) so it never covers the part it names or
+  another label. Max 2 labels visible at once.
+- ANALOGIES: if the line uses an analogy (cashiers, a highway, a crowd), build it so it reads as that real
+  thing: Person figures, a recognisable counter or road. If an analogy can't be made readable, show the
+  real object doing the real thing instead (e.g. many cores on the chip lighting up at once).
+- ABSTRACT THINGS (data, pixels, jobs, signals) are glowing tiles, pulses or Streams moving ON or THROUGH
+  the real object, so the viewer always sees where the action happens.
+
 ## Workflow (use the tools)
-1. Plan briefly: the object, its parts, and a beat sheet (what moves and where the camera is per scene).
+1. Plan briefly: the recognition sheet, the parts, and a beat sheet (what moves, which shot per scene).
 2. write_scene(code) with the full file.
-3. render_stills(frames) at the middle of every scene (frames are listed in the brief). Look at each
-   image critically against its narration line and the bar above. Fix anything that is wrong,
-   unrecognisable, off-frame, cluttered or unlabelled, then write_scene again and re-check.
-4. Stop when every scene passes. Reply with a JSON object only:
+3. render_stills with the middle frame of EVERY scene in one call (frames are listed in the brief;
+   up to 8 per call, use a second call for the rest). Then score each image yourself with the QA rubric
+   below, exactly as the independent reviewer will. Fix every scene under 8, write_scene again, and
+   re-render only the scenes you changed. The independent reviewer sees the same frames you do.
+4. Stop when every scene scores 8 or more. Reply with a JSON object only:
    {"scenes": [{"i": 0, "pass": true, "shows": "what the frame shows"}], "notes": "..."}
