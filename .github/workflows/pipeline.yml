@@ -129,6 +129,10 @@ jobs:
               print(f"::warning::{errs} error(s) this run; details are on the dashboard")
           PY
 
+      - name: Send video previews to the dashboard
+        if: always() && env.MODE == 'produce'
+        run: python scripts/ci.py previews || true
+
       - name: Save state
         if: always()
         run: |

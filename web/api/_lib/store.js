@@ -2,7 +2,7 @@
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
-async function cmd(args) {
+export async function cmd(args) {
   if (!URL_ || !TOKEN) throw new Error('Redis not connected: add Upstash Redis to this Vercel project');
   const r = await fetch(URL_, {method: 'POST', headers: {Authorization: `Bearer ${TOKEN}`}, body: JSON.stringify(args)});
   const j = await r.json();

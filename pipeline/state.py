@@ -24,6 +24,7 @@ def build(with_thumbs=False):
     for it in items:
         it["metrics"] = latest.get(it["id"])
         it["has_thumb"] = (ROOT / "output" / str(it["id"]) / "thumb.png").exists()
+        it["has_preview"] = (ROOT / "output" / str(it["id"]) / "preview_sent").exists()
     day = time.time() - 86400
     needs = []
     for it in items:

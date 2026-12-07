@@ -86,5 +86,43 @@ def prune():
                 if f.suffix in (".mp4", ".wav"):
                     f.unlink()
 
+def previews():
+    """Send a small (360p) copy of each newly made video to the dashboard so it can be watched there."""
+    import subprocess, urllib.request
+    url, token = os.getenv("WEB_SYNC_URL"), os.getenv("SYNC_TOKEN")
+    out = ROOT / "output"
+    if not (url and token and out.exists()):
+        return
+    sent = 0
+    for d in sorted(out.iterdir()):
+        video, mark, prev = d / "video.mp4", d / "preview_sent", d / "preview.mp4"
+        if not video.exists() or mark.exists():
+            continue
+        try:
+            for scale, crf in ((360, 32), (300, 36), (240, 40)):
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vf", f"scale={scale}:-2",
+                                "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-c:a", "aac", "-b:a", "64k",
+                                "-movflags", "+faststart", str(prev)], check=True, timeout=600)
+                if prev.stat().st_size < 3_800_000:
+                    break
+            req = urllib.request.Request(f"{url.rstrip('/')}/api/preview?id={d.name}", data=prev.read_bytes(), method="POST",
+                                         headers={"Content-Type": "video/mp4", "Authorization": f"Bearer {token}"})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                if r.status == 200:
+                    mark.touch()
+                    sent += 1
+        except Exception as e:
+            print(f"::warning::preview upload failed ({type(e).__name__})")  # no details: this log is public
+        finally:
+            prev.unlink(missing_ok=True)
+    print(f"previews sent: {sent}")
+    if sent:
+        try:
+            sys.path.insert(0, str(ROOT))
+            from pipeline import config, sync  # noqa: F401
+            sync.push()
+        except Exception:
+            pass
+
 if __name__ == "__main__":
-    {"prepare": prepare, "prune": prune}[sys.argv[1]]()
+    {"prepare": prepare, "prune": prune, "previews": previews}[sys.argv[1]]()
