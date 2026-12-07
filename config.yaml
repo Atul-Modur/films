@@ -56,7 +56,7 @@ scout:
   max_duration_s: 120
 publish:
   paused: false              # true = nothing uploads
-  privacy: private           # stays private until Google's API audit passes; then set to public
+  privacy: public            # Atul approved public uploads (2026-12-07); the publisher checks what YouTube actually set
   hours: [15, 16, 19, 20]    # local hours when uploads may go out
 monitor:
   judge_at_hours: 72         # checkpoint used to score a video and decide on a rewrite

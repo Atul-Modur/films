@@ -43,6 +43,18 @@ def run_item(con, cfg, item):
     resp = None
     while resp is None:
         _, resp = req.next_chunk()
+    wanted = cfg["publish"]["privacy"]
+    actual = (resp.get("status") or {}).get("privacyStatus") or wanted
+    try:  # ask YouTube what it really set (unaudited API projects may be forced to private)
+        v = yt.videos().list(id=resp["id"], part="status").execute().get("items", [])
+        if v:
+            actual = v[0]["status"]["privacyStatus"]
+    except Exception:
+        pass
     db.update_item(con, item["id"], stage="live", youtube_id=resp["id"], published_at=time.time(),
-                   privacy=cfg["publish"]["privacy"], privacy_checked_at=time.time())
-    db.log(con, item["id"], "publisher", f"uploaded as {cfg['publish']['privacy']}: https://youtube.com/shorts/{resp['id']}")
+                   privacy=actual, privacy_checked_at=time.time())
+    db.log(con, item["id"], "publisher", f"uploaded as {actual}: https://youtube.com/shorts/{resp['id']}",
+           level="info" if actual == wanted else "warn")
+    if actual != wanted:
+        db.log(con, item["id"], "publisher", f"asked YouTube for {wanted} but it is {actual}; make it public in YouTube Studio",
+               level="warn")
