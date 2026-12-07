@@ -50,10 +50,10 @@ button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;
 <header><h1>Films pipeline</h1><span class="meta" id="meta"></span><a href="/api/logout">Sign out</a></header>
 <main>
 <section class="now" id="nowSec"><h2>Now making <small id="nowMeta"></small></h2><div id="nowBody" class="muted">Loading…</div><div id="vids"></div></section>
+<section><h2>Pipeline <small>where every video is right now</small></h2><div class="board" id="board"></div></section>
 <section><h2>Videos <small>tap one to watch it and see its stats</small></h2><div class="gallery" id="gallery"></div></section>
 <section class="needs" id="needs" hidden><h2>Needs you</h2><ul id="needsList"></ul></section>
 <div class="tiles" id="tiles"></div>
-<section><h2>Pipeline <small>where every video is right now</small></h2><div class="board" id="board"></div></section>
 <section><h2>Performance <small>latest checkpoint per video</small></h2><table id="perf"></table></section>
 <div class="grid2">
  <section><h2>Claude usage <small id="ubackend"></small></h2><div class="tiles" id="utiles"></div>
@@ -96,7 +96,8 @@ let seen=0;
 
 function tip(el,html){el.onmousemove=e=>{const t=$('tip');t.innerHTML=html;t.style.display='block';t.style.left=e.clientX+12+'px';t.style.top=e.clientY+12+'px'};el.onmouseleave=()=>$('tip').style.display='none'}
 async function load(){
- const r=await fetch('/api/state');if(r.status===401){location='/login';return}S=await r.json();if(S.empty){$('meta').textContent='No data yet';$('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Waiting for the first update from the pipeline. The first cloud run is still working and sends its results when it finishes; from the next run on, this page updates live while videos are made.</span></div>';$('gallery').innerHTML='<span class="muted">No videos yet.</span>';$('log').innerHTML='<span class="muted">No activity yet.</span>';return}render()}
+ const r=await fetch('/api/state');if(r.status===401){location='/login';return}S=await r.json();if(S.empty){$('meta').textContent='No data yet';$('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Waiting for the first update from the pipeline. The first cloud run is still working and sends its results when it finishes; from the next run on, this page updates live while videos are made.</span></div>';$('gallery').innerHTML='<span class="muted">No videos yet.</span>';$('log').innerHTML='<span class="muted">No activity yet.</span>';
+  $('board').innerHTML=Object.keys(LABEL).map(st=>`<div class="col"><h3>${LABEL[st]}<span>0</span></h3></div>`).join('');return}render()}
 function render(){
  $('meta').textContent=`${S.config.niche} · uploads ${S.config.privacy} · up to ${S.config.uploads_per_day}/day · last activity ${ago(S.last_activity)} · last synced ${ago(S.synced_at)}`;
  renderNow();
