@@ -1,9 +1,19 @@
 """One tick of the pipeline. Task Scheduler runs this every few minutes.
 Each agent picks up items waiting in its stage and moves them forward.
 Agents that aren't built yet are skipped, so the runner is safe to schedule now."""
-import importlib, os, time, traceback
+import importlib, os, subprocess, time, traceback
 from pathlib import Path
 from . import db, config
+
+if os.name == "nt":
+    # The scheduled task runs under pythonw (no console), so every console child
+    # (npx/node, ffmpeg, claude) would pop up its own window. Hide them all.
+    _popen_init = subprocess.Popen.__init__
+    def _hidden_popen_init(self, *args, **kwargs):
+        kwargs["creationflags"] = kwargs.get("creationflags", 0) | subprocess.CREATE_NO_WINDOW
+        _popen_init(self, *args, **kwargs)
+    subprocess.Popen.__init__ = _hidden_popen_init
+
 
 LOCK = Path(__file__).resolve().parent.parent / "data" / "runner.lock"
 
