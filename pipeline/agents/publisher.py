@@ -26,6 +26,13 @@ def _slot_open(con, cfg):
     last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
     return done < due and time.time() - last > 3600
 
+def _description(script):
+    """Writer's 2-3 sentences + hashtags, always with #shorts so YouTube files it as a Short."""
+    d = (script.get("description") or "").strip()
+    if "#shorts" not in d.lower():
+        d += ("\n\n" if d else "") + "#shorts"
+    return d[:4900]
+
 def run_item(con, cfg, item):
     if not _slot_open(con, cfg):
         return
@@ -37,7 +44,7 @@ def run_item(con, cfg, item):
     sync.set_now("publisher", item["id"], "uploading to YouTube", step="upload")
     yt = build("youtube", "v3", credentials=auth.credentials(), cache_discovery=False)
     body = {
-        "snippet": {"title": script["title"][:100], "description": script["description"],
+        "snippet": {"title": script["title"][:100], "description": _description(script),
                     "tags": script.get("tags", [])[:15], "categoryId": "27"},  # Education
         "status": {"privacyStatus": cfg["publish"]["privacy"], "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True},
