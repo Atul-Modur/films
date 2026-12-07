@@ -70,10 +70,11 @@ laptop last synced, so if that gets old, the laptop is off or asleep.
 ## Things to know
 - If rendering fails with an esbuild error, run the two esbuild lines from step 4 again
   inside `render\` (npm 11 blocks package setup scripts until you approve them).
-- Uploads are **private** until Google approves the API project (audit form:
-  https://support.google.com/youtube/contact/yt_api_form). Until then the dashboard's
-  "Needs you" box lists videos to make public in YouTube Studio. After approval, set
-  `publish.privacy: public` in `config.yaml`.
+- Upload privacy comes from `publish.privacy` in `config.yaml`. Since November 2, 2026 Google no longer
+  forces uploads from unaudited API projects to private, so no audit is needed at 2 videos a day
+  (default quota: 100 uploads and 100 searches a day). Videos uploaded before the switch stay private
+  until you make them public in YouTube Studio; the dashboard's "Needs you" box lists them.
+- Trend data about other channels' videos is deleted after 30 days (YouTube API policy).
 - The laptop must be on and awake for the pipeline to run (set sleep to "Never" when plugged in).
 - Claude usage counts against your Claude plan's limits; see the dashboard's Claude usage panel.
 - Background music: drop royalty-free .mp3 files into `render/public/music/` (optional).

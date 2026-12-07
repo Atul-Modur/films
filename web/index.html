@@ -64,6 +64,7 @@ button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;
 </div>
 <section><h2>Live feed <small>everything the pipeline does, newest first</small></h2><div class="log feed" id="log" style="max-height:480px"></div></section>
 </main>
+<footer style="text-align:center;color:var(--muted);font-size:12px;padding:8px 0 24px">Uses YouTube API Services · <a style="color:var(--muted)" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> · <a style="color:var(--muted)" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></footer>
 <div id="tip"></div>
 <dialog id="dlg"><button class="x" onclick="dlg.close()">×</button><div id="dbody"></div></dialog>
 <script>
@@ -132,7 +133,7 @@ function render(){
   +(U.last_error.length?`<tr><td colspan="4" class="muted">Last error (${ago(U.last_error[0].at)}): ${esc(U.last_error[0].error).slice(0,200)}</td></tr>`:'');
  const lanes=[...S.strategy.lanes].sort((a,b)=>b.weight-a.weight);
  $('lanes').innerHTML=lanes.map(l=>`<tr><td>${esc(l.name)}${l.why?` <span class="pill" title="${esc(l.why)}">new</span>`:''}</td><td style="width:45%"><div class="hbar"><i style="width:${l.weight*100}%"></i></div></td><td class="n">${Math.round(l.weight*100)}%</td></tr>`).join('');
- $('trends').innerHTML='<tr><th>Title</th><th class="n">Views/hr</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views_per_hour)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="muted">The scout hasn\'t run yet.</td></tr>');
+ $('trends').innerHTML='<tr><th>Title</th><th class="n">Views</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="muted">The scout hasn\'t run yet.</td></tr>');
  $('log').innerHTML=S.events.map(e=>`<div class="${e.level}${e.at>seen&&seen?' fresh':''}"><span class="muted">${new Date(e.at*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span> <span class="agent">${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
  seen=Math.max(seen,...S.events.map(e=>e.at),0);
 }

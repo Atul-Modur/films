@@ -47,6 +47,9 @@ def connect():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    # YouTube API policy III.E.4: other channels' data (search results) may be kept at most 30 days
+    con.execute("DELETE FROM trends WHERE fetched_at < ?", (time.time() - 30 * 86400,))
+    con.commit()
     return con
 
 def create_item(con, stage="brief", **fields):

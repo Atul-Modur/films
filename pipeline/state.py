@@ -59,7 +59,7 @@ def build(with_thumbs=False):
         "now": time.time(), "last_activity": last_tick, "needs": needs, "items": items,
         "stages": db.STAGES, "usage": usage,
         "strategy": strategy.load(cfg),
-        "trends": rows("SELECT title, channel, views, views_per_hour, duration_s FROM trends ORDER BY views_per_hour DESC LIMIT 12"),
+        "trends": rows("SELECT title, channel, views, duration_s FROM trends ORDER BY views_per_hour DESC LIMIT 12"),
         "events": rows("SELECT e.at, e.agent, e.level, e.message, e.item_id, i.title FROM events e "
                        "LEFT JOIN items i ON i.id=e.item_id ORDER BY e.at DESC LIMIT 200"),
         "now": _now(),
