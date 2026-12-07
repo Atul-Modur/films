@@ -32,12 +32,15 @@ The repo is **public** (that's what makes the minutes unlimited and free). What 
 While the Google app is in "Testing", YouTube sign-ins expire every 7 days, which would stop uploads.
 
 1. Go to https://console.cloud.google.com/auth/audience and pick your Films project at the top.
-2. Under **Publishing status**, click **Publish app**, then **Confirm**.
+2. First fill in the **Branding** page (left menu): App name `Curious Minute`, your support email,
+   Application home page `https://github.com/Atul-Modur/films`, Privacy policy link
+   `https://github.com/Atul-Modur/films/blob/main/PRIVACY.md`, your email as developer contact. Click **Save**.
+3. Back on **Audience**, under **Publishing status**, click **Publish app**, then **Confirm**.
    (No review is needed for your own use. Google shows an "unverified app" warning when you sign in; that's expected.)
-3. Sign in again so you get a long-lasting token. In PowerShell inside the Films folder:
+4. Sign in again so you get a long-lasting token. In PowerShell inside the Films folder:
    `.venv\Scripts\python -m pipeline.auth`
    Pick the Curious Minute account. On the "Google hasn't verified this app" screen click **Advanced -> Go to ... (unsafe)**, then allow.
-4. Open `token.json` in the Films folder with Notepad. You'll copy all of it in the next step.
+5. Open `token.json` in the Films folder with Notepad. You'll copy all of it in the next step.
 
 ## 3. Dashboard link on Vercel (free, once)
 
