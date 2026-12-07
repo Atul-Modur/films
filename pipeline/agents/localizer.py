@@ -128,7 +128,7 @@ def _record(lscript, voice_cfg, lang, out_dir, iid, strict=False):
     for i, s in enumerate(lscript["scenes"]):
         sync.set_now("localizer", iid, f"recording {lang} voice, line {i + 1} of {len(lscript['scenes'])}", step="voice")
         p = out_dir / f"scene{i}.wav"
-        tts.synth(s["narration"], p, voice_cfg, tone=s.get("tone"), lang=lang)
+        tts.synth_checked(s["narration"], p, voice_cfg, tone=s.get("tone"), lang=lang)
         wavs.append(p)
     return wavs
 
@@ -165,13 +165,13 @@ def make(con, cfg, orig, lang):
         db.log(con, iid, "localizer", f"{lang} voice recorded ({engine})")
         pub = RENDER / "public" / str(iid)
         pub.mkdir(parents=True, exist_ok=True)
-        spans = tts.concat(wavs, pub / "voice.wav")
+        spans = tts.concat(wavs, pub / "voice.wav", gap_s=(cfg.get("voice") or {}).get("gap_s", 0.08))
         fps = oprops.get("fps", producer.FPS)
         scenes, captions = [], []
         for i, (s, (st, d)) in enumerate(zip(lscript["scenes"], spans)):
             sf, fr = round(st * fps), max(fps, round(d * fps))
             scenes.append({"index": i, "start": sf, "frames": fr, "onScreen": s["on_screen"], "elements": []})
-            captions += producer.caption_chunks(s["narration"], sf, fr)
+            captions += producer.caption_chunks(s["narration"], sf, fr, producer.caption_words(cfg))
         total = scenes[-1]["start"] + scenes[-1]["frames"] + 15
         props = {**oprops, "audio": f"{iid}/voice.wav", "video": key, "scenes": scenes, "captions": captions}
         oc = oprops.get("cover") or {}

@@ -19,7 +19,7 @@ channel:
 style:
   name: animated-explainer
   aspect: "1080x1920"
-  target_seconds: [60, 90]
+  target_seconds: [55, 75]   # ~200 words a minute, so 180-240 words
 voice:
   engine: chatterbox         # cloned narrator voices (Atul's own clips); falls back to Kokoro if it fails
   reference_wav: samples/voice_refs/will_ref.mp3
@@ -30,11 +30,13 @@ voice:
   fallback_kokoro: true
   voice: am_michael          # Kokoro fallback voice: af_heart, am_adam, bm_george, af_bella
   speed: 1.1
+  gap_s: 0.08                # pause between lines; the narrator talks almost nonstop (top channels: ~99% of the time)
   fallback_windows_voice: true
 render:
   browser_executable: null   # leave null; Remotion downloads its own browser on first render
   gl: angle                  # 3D rendering backend (angle uses your GPU on Windows)
   concurrency: 2
+  caption_words: 1           # captions pop one word at a time (the viral explainer pattern)
 studio:
   max_turns: 40              # director agent tool calls per pass
   timeout_s: 2400

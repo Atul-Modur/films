@@ -6,7 +6,10 @@ from ..jsonout import parse
 READY = True
 SYSTEM = """You write scripts for an original animated explainer Shorts channel ("how things work").
 House style:
-- 60-90 seconds, ~150-210 spoken words. Vertical 9:16.
+- 55-75 seconds, 180-240 spoken words: the narrator talks almost nonstop at about 200 words a minute.
+  No pauses, no filler, no "let's take a look". Every sentence adds a fact, a twist or a payoff. Vertical 9:16.
+- Story shape when it fits: someone (a person, a team, a company, a city) does or refuses something that seems
+  wrong or impossible, people doubt it, then the science shows why it works. Stakes keep people watching.
 - Hook in the first 2 seconds: a surprising claim or question, never "In this video".
 - Title = the specific question or claim in plain words, naming the exact thing ("Why can't you name a folder
   CON?", "What happens if you zip a zip?"). Never a generic "How X works".
