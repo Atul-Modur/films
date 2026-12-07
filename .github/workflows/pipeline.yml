@@ -130,7 +130,7 @@ jobs:
           PY
 
       - name: Send video previews to the dashboard
-        if: always() && env.MODE == 'produce'
+        if: always()
         run: python scripts/ci.py previews || true
 
       - name: Save state
