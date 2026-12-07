@@ -12,8 +12,13 @@ function Plain($secure) {
 }
 function SetSecret($name, $value) {
     if ([string]::IsNullOrWhiteSpace($value)) { Write-Host "  skipped $name (empty)" -ForegroundColor Yellow; return }
-    gh secret set $name -R $repo --body $value
-    if ($LASTEXITCODE -ne 0) { throw "could not set $name" }
+    # via a temp file: Windows PowerShell mangles quotes and adds newlines when passing text to other programs
+    $tmp = [IO.Path]::GetTempFileName()
+    try {
+        [IO.File]::WriteAllText($tmp, $value.Trim())
+        cmd /c "gh secret set $name -R $repo < `"$tmp`""
+        if ($LASTEXITCODE -ne 0) { throw "could not set $name" }
+    } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
     Write-Host "  set $name" -ForegroundColor Green
 }
 
