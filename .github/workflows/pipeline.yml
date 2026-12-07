@@ -23,6 +23,10 @@ on:
         description: "Optional: video number to approve for upload (e.g. a parked one you like)"
         type: string
         default: ""
+      post_now:
+        description: "Post approved/scheduled videos right away instead of waiting for the 3 PM / 7 PM slots (still max 2 a day)"
+        type: boolean
+        default: false
 
 concurrency:
   group: pipeline          # never two runs at once (they'd fight over the state)
@@ -48,6 +52,7 @@ jobs:
       VOICE_KEY: ${{ secrets.VOICE_KEY }}
       FILMS_MAX_PRODUCE: "1"
       FILMS_APPROVE: ${{ inputs.approve }}
+      FILMS_POST_NOW: ${{ inputs.post_now && '1' || '' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4

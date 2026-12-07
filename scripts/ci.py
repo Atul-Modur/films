@@ -55,12 +55,13 @@ def prepare():
         ap = os.getenv("FILMS_APPROVE", "").strip().lstrip("#")
         if ap.isdigit():  # Atul approved a parked/in-review video by hand: queue it for the next upload slot
             n = con.execute("UPDATE items SET stage='scheduled', updated_at=strftime('%s','now') "
-                            "WHERE id=? AND stage IN ('parked','review')", (int(ap),)).rowcount
+                            "WHERE id=? AND (stage IN ('parked','review') OR (stage IN ('brief','script') AND ?))",
+                            (int(ap), (ROOT / "output" / ap / "video.mp4").exists())).rowcount
             if n:
                 con.execute("INSERT INTO events VALUES (?, strftime('%s','now'), 'owner', 'info', "
                             "'approved by hand: queued for the next upload slot')", (int(ap),))
             con.commit()
-            print(f"approved video #{ap}" if n else f"::warning::video #{ap} isn't parked or in review")
+            print(f"approved video #{ap}" if n else f"::warning::video #{ap} isn't parked, in review, or rendered")
 
 def prune():
     """Keep thumbnails and props for the dashboard; delete video/audio of uploaded or finished items."""

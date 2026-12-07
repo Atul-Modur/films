@@ -1,5 +1,5 @@
 """Publisher: uploads reviewed videos on a schedule with AI disclosure set."""
-import json, time
+import json, os, time
 from datetime import datetime
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -20,11 +20,14 @@ def _slot_open(con, cfg):
     now = datetime.now()
     slots = sorted(p["hours"])[:cfg["limits"]["uploads_per_day"]]
     due = sum(1 for h in slots if now.hour >= h)
+    post_now = os.getenv("FILMS_POST_NOW") == "1"  # Atul asked to post right away: skip the slot times, keep the daily cap
+    if post_now:
+        due = len(slots)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded%'"
     done = con.execute(f"SELECT COUNT(*) {q} AND at >= ?", (day_start,)).fetchone()[0]
     last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
-    return done < due and time.time() - last > 3600
+    return done < due and (post_now or time.time() - last > 3600)
 
 def _description(script):
     """Writer's 2-3 sentences + hashtags, always with #shorts so YouTube files it as a Short."""
