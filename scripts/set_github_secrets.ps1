@@ -2,7 +2,9 @@
 # Your keys go straight from this laptop to GitHub; nothing is shown on screen or sent anywhere else.
 # Run from PowerShell inside the Films folder:
 #   powershell -ExecutionPolicy Bypass -File scripts\set_github_secrets.ps1
-$ErrorActionPreference = "Stop"
+# "Continue": Windows PowerShell treats any text a program writes to stderr as an error under "Stop".
+# Failures are checked by exit code instead.
+$ErrorActionPreference = "Continue"
 $repo = "Atul-Modur/films"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -28,10 +30,11 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     winget install --id GitHub.cli -e --accept-source-agreements --accept-package-agreements
     $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 }
-gh auth status 2>$null | Out-Null
+cmd /c "gh auth status >nul 2>&1"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "`nSigning in to GitHub: press Enter at each question, then approve in the browser." -ForegroundColor Cyan
     gh auth login --hostname github.com --git-protocol https --web
+    if ($LASTEXITCODE -ne 0) { throw "GitHub sign-in didn't finish; run the script again" }
 }
 
 # 2. Values already on this laptop
@@ -46,6 +49,7 @@ $redo = Read-Host "`nDid you click 'Publish app' in Google Cloud and want to sig
 if ($redo -eq "y") {
     Remove-Item token.json -ErrorAction SilentlyContinue
     & .venv\Scripts\python -m pipeline.auth
+    if ($LASTEXITCODE -ne 0) { throw "YouTube sign-in didn't finish; run the script again" }
 }
 if (-not (Test-Path token.json)) { throw "token.json is missing: run .venv\Scripts\python -m pipeline.auth first" }
 
