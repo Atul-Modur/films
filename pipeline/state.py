@@ -1,5 +1,5 @@
 """Builds the dashboard snapshot. Used by the local dashboard and by the Vercel sync."""
-import base64, time
+import base64, json, time
 from pathlib import Path
 from . import db, config, strategy
 
@@ -25,6 +25,11 @@ def build(with_thumbs=False):
         it["metrics"] = latest.get(it["id"])
         it["has_thumb"] = (ROOT / "output" / str(it["id"]) / "thumb.png").exists()
         it["has_preview"] = (ROOT / "output" / str(it["id"]) / "preview_sent").exists()
+        try:  # the hook printed on the video's cover
+            it["cover_hook"] = (json.loads((ROOT / "output" / str(it["id"]) / "props.json").read_text(encoding="utf-8"))
+                                .get("cover") or {}).get("hook")
+        except Exception:
+            it["cover_hook"] = None
     day = time.time() - 86400
     needs = []
     for it in items:

@@ -144,7 +144,7 @@ function openItem(id){const i=S.items.find(x=>x.id===id);const m=i.metrics;
  <div>${i.youtube_id?`<p><a class="btn" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">Watch on YouTube</a><a class="btn alt" href="https://studio.youtube.com/video/${esc(i.youtube_id)}/edit" target="_blank">YouTube Studio</a></p>`:''}
  ${!i.has_preview&&!i.youtube_id?'<p class="muted">The video can be watched here once it has finished rendering.</p>':''}
  ${i.has_preview?'<p class="muted" style="font-size:12px">Preview is a small 360p copy. The full-quality video is on YouTube once uploaded.</p>':''}
- <p><b>Stage:</b> ${LABEL[i.stage]}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</p>
+ ${i.cover_hook?`<p><b>Cover:</b> “${esc(i.cover_hook)}”</p>`:''}<p><b>Stage:</b> ${LABEL[i.stage]}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</p>
  ${m?`<p><b>Views:</b> ${fmt(m.views)} at ${m.hours_since_publish}h · avg viewed ${m.avg_view_pct!=null?fmt(m.avg_view_pct)+'%':'–'}</p>`:''}
  <p><b>Review attempts:</b> ${i.review_attempts}</p>${i.review_notes?`<p><b>Notes</b></p><pre>${esc(i.review_notes)}</pre>`:''}
  <p><b>History</b></p><pre>${S.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n')||'–'}</pre></div></div>`;

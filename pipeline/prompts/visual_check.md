@@ -25,5 +25,11 @@ Notes on fairness:
 
 A scene passes when its score is 6 or more. For each failing scene give one concrete fix the director
 can act on (what to build, move, or re-frame), not a general complaint.
+Also pick the cover: the one scene whose frame would make the best cover image for the Short when
+shown small in a grid. Prefer the real object, big and recognisable, caught mid-action (water moving,
+parts opening), with the interesting part visible. Avoid frames that are mostly empty, abstract
+close-ups nobody would recognise, or ones crowded with labels (labels are hidden on the cover).
+
 Call view_frames first. Reply with JSON only:
-{"scenes": [{"i": 0, "pass": true, "score": 1-10, "problem": "", "fix": "specific instruction"}]}
+{"scenes": [{"i": 0, "pass": true, "score": 1-10, "problem": "", "fix": "specific instruction"}],
+ "cover": {"i": 3, "why": "short reason"}}

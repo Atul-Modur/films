@@ -28,11 +28,18 @@ def _render(cfg, props_path, out_dir, total, key):
                        cwd=RENDER, capture_output=True, text=True, timeout=5400)
     if r.returncode != 0 or not video.exists():
         raise RuntimeError(f"render failed: {(r.stderr or r.stdout)[-1500:]}")
-    for name, scale, fmt in (("thumb.png", 1, "png"), ("thumb_small.jpg", 0.15, "jpeg")):
-        subprocess.run([studio.npx(), "remotion", "still", "src/index.ts", "Explainer", str(out_dir / name), f"--props={props_path}",
-                        f"--frame={min(45, total - 1)}", f"--scale={scale}", f"--image-format={fmt}", "--log=error", *studio.gl_args(cfg)],
-                       cwd=RENDER, capture_output=True, timeout=600)
+    render_cover(cfg, props_path, out_dir)
     return video
+
+def render_cover(cfg, props_path, out_dir):
+    """cover.jpg (full size, sent to YouTube as the thumbnail), thumb.png and thumb_small.jpg (dashboard cards).
+    The cover composition is the hero 3D frame plus the hook; without a cover it falls back to an early frame."""
+    has_cover = bool((json.loads(Path(props_path).read_text(encoding="utf-8")).get("cover") or {}).get("hook"))
+    comp, frame = ("Cover", 0) if has_cover else ("Explainer", 45)
+    for name, scale, fmt, q in (("cover.jpg", 1, "jpeg", 90), ("thumb.png", 1, "png", 90), ("thumb_small.jpg", 0.2, "jpeg", 70)):
+        subprocess.run([studio.npx(), "remotion", "still", "src/index.ts", comp, str(out_dir / name), f"--props={props_path}",
+                        f"--frame={frame}", f"--scale={scale}", f"--image-format={fmt}", *([f"--jpeg-quality={q}"] if fmt == "jpeg" else []), "--log=error",
+                        *studio.gl_args(cfg)], cwd=RENDER, capture_output=True, timeout=600)
 
 def run_item(con, cfg, item):
     """Any failure sends the item back to 'script' to retry next run; after 3 failures it is parked."""
@@ -119,6 +126,17 @@ def _produce(con, cfg, item):
                        review_notes="Visual QA failed: " + "; ".join(f"scene {s['i']}: {s.get('problem', '')}" for s in bad))
         db.log(con, item["id"], "producer", "parked: visuals still don't match the narration", level="warn")
         return
+    # 4) designed cover: hero 3D frame (QA's pick) + the writer's hook, held for the first 0.4 s
+    #    (Shorts take their cover from the video; the API thumbnail is also tried at upload)
+    try:
+        cover = studio.cover_spec(script, report, props)
+        props["cover"] = cover
+        total += cover["hold"]
+        props["totalFrames"] = total
+        props_path.write_text(json.dumps(props), encoding="utf-8")
+        db.log(con, item["id"], "producer", f"cover: \"{cover['hook']}\" on scene {cover['scene']}")
+    except Exception as e:  # never lose a finished video over its cover
+        db.log(con, item["id"], "producer", f"cover skipped: {str(e)[:200]}", level="warn")
     sync.set_now("producer", item["id"], f"rendering the full video ({total} frames)", step="render")
     db.log(con, item["id"], "producer", f"rendering {total} frames")
     t0 = time.time()

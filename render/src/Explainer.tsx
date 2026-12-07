@@ -3,6 +3,7 @@ import {AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurre
 import {theme, color} from './theme';
 import {Element, El} from './elements';
 import {VIDEOS} from './videos';
+import {CoverFrame, CoverSpec} from './Cover';
 import {ArtScene, buildTimeline, partAt, cameraAt, renderNodes, useParsed, FlowArrow, CalloutView} from './Art';
 
 export type Scene = ArtScene & {start: number; frames: number; onScreen: string; elements: El[]; index: number};
@@ -10,6 +11,7 @@ export type Caption = {text: string; start: number; end: number};
 export type ExplainerProps = {
   fps: number; totalFrames: number; audio: string | null; music: string | null;
   scenes: Scene[]; captions: Caption[]; art?: {svg: string} | null; video?: string | null;
+  cover?: CoverSpec | null;  // designed cover held for the first cover.hold frames; everything else starts after it
 };
 
 const Grid: React.FC = () => {
@@ -124,7 +126,7 @@ const Scene3D: React.FC<{video: string; scenes: Scene[]}> = ({video, scenes}) =>
   return <V scenes={scenes} />;
 };
 
-export const Explainer: React.FC<ExplainerProps> = ({scenes, captions, audio, music, totalFrames, art, video}) => (
+const Body: React.FC<ExplainerProps> = ({scenes, captions, audio, music, totalFrames, art, video}) => (
   <AbsoluteFill>
     {video ? <Scene3D video={video} scenes={scenes} /> : <Grid />}
     {!video && art?.svg ? <ArtStage svg={art.svg} scenes={scenes} /> : null}
@@ -139,4 +141,23 @@ export const Explainer: React.FC<ExplainerProps> = ({scenes, captions, audio, mu
     {audio ? <Audio src={staticFile(audio)} /> : null}
     {music ? <Audio src={staticFile(music)} volume={0.12} /> : null}
   </AbsoluteFill>
+);
+
+export const coverHold = (p: ExplainerProps) => (p.cover && p.cover.hook ? (p.cover.hold ?? 12) : 0);
+
+// totalFrames includes the cover hold; scene/caption timings are relative to the end of the cover.
+export const Explainer: React.FC<ExplainerProps> = (p) => {
+  const hold = coverHold(p);
+  if (!hold) return <Body {...p} />;
+  return (
+    <AbsoluteFill>
+      <Sequence from={0} durationInFrames={hold}><CoverFrame video={p.video} scenes={p.scenes} cover={p.cover!} /></Sequence>
+      <Sequence from={hold}><Body {...p} totalFrames={p.totalFrames - hold} /></Sequence>
+    </AbsoluteFill>
+  );
+};
+
+/** The cover as a still (1 frame): saved as cover.png and sent to YouTube as the thumbnail. */
+export const CoverStill: React.FC<ExplainerProps> = (p) => (
+  p.cover ? <CoverFrame video={p.video} scenes={p.scenes} cover={p.cover} /> : <AbsoluteFill style={{background: '#0E1A2B'}} />
 );

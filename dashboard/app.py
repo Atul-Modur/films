@@ -52,7 +52,7 @@ def index(req: Request):
 
 @app.get("/media/{item_id}/{name}")
 def media(req: Request, item_id: int, name: str):
-    if not authed(req) or name not in ("video.mp4", "thumb.png"):
+    if not authed(req) or name not in ("video.mp4", "thumb.png", "cover.jpg"):
         return JSONResponse({"error": "no"}, status_code=403)
     p = ROOT / "output" / str(item_id) / name
     return FileResponse(p) if p.exists() else JSONResponse({"error": "missing"}, status_code=404)

@@ -77,7 +77,33 @@ def stills(cfg, props_path, frames, out_dir, scale=0.4):
     return [out_dir / f"f{fr}.jpg" for fr in frames], None
 
 def mid_frames(props):
-    return [s["start"] + int(s["frames"] * 0.6) for s in props["scenes"]]
+    """Middle frame of each scene in video time (scene starts are relative to the end of the cover hold)."""
+    hold = cover_hold(props)
+    return [hold + s["start"] + int(s["frames"] * 0.6) for s in props["scenes"]]
+
+COVER_HOLD = 12  # frames (0.4 s) the designed cover is held at the start of the Short
+
+def cover_hold(props):
+    c = props.get("cover") or {}
+    return (c.get("hold") or COVER_HOLD) if c.get("hook") else 0
+
+def cover_spec(script, report, props):
+    """Hook from the writer + hero frame picked by visual QA (falls back to the best-scoring middle scene)."""
+    c = script.get("cover") or {}
+    hook = (c.get("hook") or script["scenes"][0].get("on_screen") or script["title"]).strip()
+    words = hook.split()
+    if len(words) > 5:
+        hook = " ".join(words[:4])
+    n = len(props["scenes"])
+    pick = report.get("cover")
+    i = pick.get("i") if isinstance(pick, dict) else pick
+    if not isinstance(i, int) or not 0 <= i < n:
+        scores = {s.get("i"): s.get("score") or 0 for s in report.get("scenes", [])}
+        middle = list(range(1, n - 1)) or list(range(n))
+        i = max(middle, key=lambda k: (scores.get(k, 0), -abs(k - n / 2)))
+    s = props["scenes"][i]
+    return {"frame": s["start"] + int(s["frames"] * 0.6), "hook": hook, "accent": c.get("accent"),
+            "hold": COVER_HOLD, "scene": i}
 
 def _img(path):
     return {"type": "image", "data": base64.b64encode(Path(path).read_bytes()).decode(), "mimeType": "image/jpeg"}

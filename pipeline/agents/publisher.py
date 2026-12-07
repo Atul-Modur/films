@@ -59,6 +59,20 @@ def run_item(con, cfg, item):
                    privacy=actual, privacy_checked_at=time.time())
     db.log(con, item["id"], "publisher", f"uploaded as {actual}: https://youtube.com/shorts/{resp['id']}",
            level="info" if actual == wanted else "warn")
+    _set_thumbnail(yt, con, item, resp["id"], video.parent / "cover.jpg")
     if actual != wanted:
         db.log(con, item["id"], "publisher", f"asked YouTube for {wanted} but it is {actual}; make it public in YouTube Studio",
+               level="warn")
+
+def _set_thumbnail(yt, con, item, video_id, cover):
+    """Best effort. As of late 2026 YouTube accepts thumbnails.set for Shorts but may not show it (Shorts take
+    their cover from the video, which is why the cover is also the Short's opening frames). Needs a
+    phone-verified channel; 50 quota units. Never fails the upload."""
+    if not cover.exists():
+        return
+    try:
+        yt.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(cover), mimetype="image/jpeg")).execute()
+        db.log(con, item["id"], "publisher", "cover sent to YouTube as the thumbnail")
+    except Exception as e:
+        db.log(con, item["id"], "publisher", f"thumbnail not set (the cover is still the video's opening frame): {str(e)[:160]}",
                level="warn")
