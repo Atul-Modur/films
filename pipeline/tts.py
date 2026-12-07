@@ -121,6 +121,40 @@ def synth(text, path, cfg, tone=None, lang=None):
     with wave.open(str(path)) as w:
         return w.getnframes() / w.getframerate()
 
+def synth_checked(text, path, cfg, tone=None, lang=None, tries=3):
+    """synth() plus a listen-free sanity check, because Claude can't hear the voice: the cloned voice sometimes
+    cuts a line short or runs on and repeats. A line must land between 80 and 340 words a minute and must not
+    clip; otherwise it is generated again (the voice model is random, so a retake usually fixes it).
+    Returns (seconds, words per minute, retakes)."""
+    words = max(1, len(text.split()))
+    best = None
+    for k in range(tries):
+        d = synth(text, path, cfg, tone=tone, lang=lang)
+        wpm = words / max(d, 0.01) * 60
+        clip = _clipped(path)
+        ok = 80 <= wpm <= 340 and clip < 0.002
+        if ok:
+            return d, wpm, k
+        best = (d, wpm, k)
+    return best
+
+def _clipped(path):
+    with wave.open(str(path)) as w:
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+    return float(np.mean(np.abs(a.astype(np.int32)) >= 32700)) if len(a) else 1.0
+
+def _safe_level(a):
+    """Level the voice track WITHOUT distortion: only scale (never stretch time or pitch), peak at most -1 dBFS,
+    and boost a quiet track by at most 2x."""
+    peak = float(np.max(np.abs(a.astype(np.int32)))) if len(a) else 0
+    if peak <= 0:
+        return a
+    target = 0.89 * 32767
+    gain = min(target / peak, 2.0)
+    if 0.97 < gain < 1.03:
+        return a
+    return np.clip(np.round(a.astype(np.float64) * gain), -32767, 32767).astype(np.int16)
+
 def concat(wavs, out_path, gap_s=0.15):
     """Join scene WAVs with a short gap. Returns list of (start_s, dur_s) per scene."""
     chunks, spans, t, sr = [], [], 0.0, None
@@ -135,5 +169,5 @@ def concat(wavs, out_path, gap_s=0.15):
         chunks += [a, np.zeros(int(gap_s * sr), dtype=np.int16)]
         t += d + gap_s
     with wave.open(str(out_path), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(np.concatenate(chunks).tobytes())
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(_safe_level(np.concatenate(chunks)).tobytes())
     return spans

@@ -9,13 +9,16 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 RENDER = ROOT / "render"
 FPS = 30
 
+def caption_words(cfg):
+    return int((cfg.get("render") or {}).get("caption_words", 1))
+
 def caption_chunks(text, start_f, frames, words_per_chunk=3):
     words = text.split()
     chunks = [" ".join(words[i:i + words_per_chunk]) for i in range(0, len(words), words_per_chunk)]
     total = sum(len(c) for c in chunks) or 1
     out, t = [], start_f
     for c in chunks:  # time proportional to characters: close enough for 2-4 word captions
-        d = max(6, round(frames * len(c) / total))
+        d = max(4 if words_per_chunk == 1 else 6, round(frames * (len(c) + 2) / (total + 2 * len(chunks))))
         out.append({"text": c.upper(), "start": t, "end": min(start_f + frames, t + d)})
         t += d
     return out
@@ -68,17 +71,21 @@ def _produce(con, cfg, item):
     for i, s in enumerate(script["scenes"]):
         sync.set_now("producer", item["id"], f"recording voice, line {i + 1} of {len(script['scenes'])}", step="voice")
         p = out_dir / f"scene{i}.wav"
-        tts.synth(s["narration"], p, voice_cfg, tone=s.get("tone"))
+        _, wpm, retakes = tts.synth_checked(s["narration"], p, voice_cfg, tone=s.get("tone"))
+        if retakes:
+            db.log(con, item["id"], "producer", f"voice line {i + 1} retaken {retakes}x (sounded cut off or garbled)", level="warn")
         wavs.append(p)
     pub = RENDER / "public" / str(item["id"])
     pub.mkdir(parents=True, exist_ok=True)
-    spans = tts.concat(wavs, pub / "voice.wav")
-    db.log(con, item["id"], "producer", f"voice done: {spans[-1][0] + spans[-1][1]:.0f}s of narration in {time.time() - t0:.0f}s")
+    spans = tts.concat(wavs, pub / "voice.wav", gap_s=(cfg.get("voice") or {}).get("gap_s", 0.08))
+    secs = spans[-1][0] + spans[-1][1]
+    words = sum(len(s["narration"].split()) for s in script["scenes"])
+    db.log(con, item["id"], "producer", f"voice done: {secs:.0f}s of narration, {words / secs * 60:.0f} words/min, in {time.time() - t0:.0f}s")
     scenes, captions = [], []
     for i, (s, (st, d)) in enumerate(zip(script["scenes"], spans)):
         sf, fr = round(st * FPS), max(FPS, round(d * FPS))
         scenes.append({"index": i, "start": sf, "frames": fr, "onScreen": s["on_screen"], "elements": []})
-        captions += caption_chunks(s["narration"], sf, fr)
+        captions += caption_chunks(s["narration"], sf, fr, caption_words(cfg))
     total = scenes[-1]["start"] + scenes[-1]["frames"] + 15
     music_dir = RENDER / "public" / "music"
     music = next(iter(sorted(music_dir.glob("*.mp3"))), None) if music_dir.exists() else None

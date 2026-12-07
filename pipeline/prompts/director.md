@@ -49,6 +49,16 @@ continuous 3D world with a moving camera, like a Branch Education / Kurzgesagt-s
   {...glow(x)} for the highlight glow (x 0..1). Palette C: bg, ceramic, water, rubber, accent, metal, dark, plastic, cool.
 - fadeInOut(S, f, i, a, b) -> 0..1 visibility during scene i (use for Label.show and glow).
 
+## Motion and storytelling (from studying the most-watched 3D explainers)
+- The camera NEVER stops: during every scene it is always drifting, orbiting or pushing in, even on a "hold"
+  (e.g. camTrack keys that keep moving through the whole scene, plus a slow orbit of a few degrees).
+  Move continuously between shots instead of cutting on every line; a cut is the exception.
+- Something on screen changes every 1.5-3 seconds: a part moves, a Label appears, a stream starts, the camera turns.
+- Let the world carry the script: props, gauges, counters, signs and stylised People react to what the narrator says
+  (a gauge climbing as the pressure rises, a Person pointing or stepping back when the twist lands).
+- Lighting: soft and readable. Never blow out the highlights; if a frame looks washed out, lower emissive/glow.
+- Keep our own look (Blueprint palette, our kit). Learn rules from other channels, never copy a look.
+
 ## Getting it right first time (these are why past videos failed QA)
 - RECOGNITION SHEET: before modelling, write down the 4-6 features a stranger uses to recognise the object
   in one second, with rough real proportions. Example, graphics card: long flat board ~4:1:0.5, shroud

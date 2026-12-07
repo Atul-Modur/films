@@ -108,7 +108,7 @@ const Captions: React.FC<{captions: Caption[]}> = ({captions}) => {
   const s = spring({frame: f - cur.start, fps: 30, config: {damping: 14}});
   return (
     <div style={{position: 'absolute', bottom: 330, left: 60, right: 60, textAlign: 'center'}}>
-      <span style={{fontFamily: theme.font, fontWeight: 800, fontSize: 64, color: theme.bg,
+      <span style={{fontFamily: theme.font, fontWeight: 800, fontSize: cur.text.length <= 12 ? 88 : 64, color: theme.bg,
         background: theme.accent, padding: '10px 26px', borderRadius: 18, display: 'inline-block',
         transform: `scale(${0.85 + 0.15 * s})`}}>{cur.text}</span>
     </div>
