@@ -11,16 +11,20 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 READY = True
 
 def _slot_open(con, cfg):
+    """publish.hours are slot START times (local). Once a slot's time has passed, one upload is allowed
+    for it, even if the run that notices is hours late, so a slow or skipped GitHub schedule still posts
+    that day. Uploads already done today use up the earliest slots, so nothing is posted twice."""
     p = cfg["publish"]
     if p.get("paused"):
         return False
-    if datetime.now().hour not in p["hours"]:
-        return False
-    day_start = datetime.now().replace(hour=0, minute=0, second=0).timestamp()
+    now = datetime.now()
+    slots = sorted(p["hours"])[:cfg["limits"]["uploads_per_day"]]
+    due = sum(1 for h in slots if now.hour >= h)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded%'"
     done = con.execute(f"SELECT COUNT(*) {q} AND at >= ?", (day_start,)).fetchone()[0]
     last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
-    return done < cfg["limits"]["uploads_per_day"] and time.time() - last > 3600
+    return done < due and time.time() - last > 3600
 
 def run_item(con, cfg, item):
     if not _slot_open(con, cfg):

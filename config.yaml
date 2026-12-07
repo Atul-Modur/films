@@ -57,7 +57,7 @@ scout:
 publish:
   paused: false              # true = nothing uploads
   privacy: public            # Atul approved public uploads (2026-12-07); the publisher checks what YouTube actually set
-  hours: [15, 16, 19, 20]    # local hours when uploads may go out
+  hours: [15, 19]            # upload slot start times (local); a late run still posts that day, one video per slot
 monitor:
   judge_at_hours: 72         # checkpoint used to score a video and decide on a rewrite
   baseline_views: 500        # assumed median until we have 3+ videos to compare

@@ -1,6 +1,6 @@
 # Runs the Shorts pipeline on GitHub's free machines, so the laptop can be off.
 #  - "produce" (twice a day): find topics, write, build + render ONE 3D video, review it
-#  - "light" (twice a day, in posting hours): upload a ready video, check stats
+#  - "light" (every hour): upload a ready video once its slot (3 PM, 7 PM) is due, check stats
 # Everything the pipeline remembers (database, topic strategy, videos waiting to upload) is
 # ENCRYPTED with the STATE_KEY secret and kept on the "state" branch, because this repo is public.
 # Logs are public too, so the run prints only counts, never titles, scripts or links.
@@ -10,8 +10,7 @@ on:
   schedule:
     - cron: "17 13 * * *"   # produce: ~5-6 AM California time
     - cron: "17 17 * * *"   # produce: ~9-10 AM California time
-    - cron: "10 23 * * *"   # light: ~3-4 PM California time
-    - cron: "10 3 * * *"    # light: ~7-8 PM California time
+    - cron: "10 * * * *"    # light, every hour: posts as soon as an upload slot is due, checks stats, syncs the dashboard
   workflow_dispatch:
     inputs:
       mode:
