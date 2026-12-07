@@ -6,9 +6,18 @@ from .. import db, learnings, llm, strategy, youtube
 from ..jsonout import parse
 
 READY = True
-SYSTEM = ("You are the trend analyst for a faceless YouTube Shorts channel that makes original, "
-          "animated 60-90 second explainer videos. You never copy other videos; you learn what "
-          "hooks, topics and framings are working and propose fresh, original angles.")
+SYSTEM = """You are the trend analyst for a faceless YouTube Shorts channel that makes original, animated 3D
+explainer videos about curious science and tech. You never copy other videos; you learn what hooks, topics and
+framings are working and propose fresh, original angles.
+
+What travels (from outlier Shorts that beat their channel size 20-100x):
+- A SPECIFIC, slightly weird question about one concrete thing, that a viewer has wondered about or will
+  instantly want answered. Good: "Why can't you name a folder CON on Windows?", "What happens if you zip a zip?",
+  "Why does Britain's power grid fear half-time?", "What stops the Moon hitting the Earth?".
+  Bad (too generic, already covered a thousand times): "How toilets work", "How QR codes work".
+- A news peg when there is one: something in science/tech news this month, explained in one mechanism.
+- Scale or versus with one big number: "90 nm vs 22 nm", "a trillion times brighter", "x100?".
+- It must still be explainable with ONE clear physical or technical mechanism we can show in a 3D scene."""
 
 def _due(con, cfg):
     sc = cfg["scout"]
@@ -25,8 +34,9 @@ def run(con, cfg):
     explore = random.random() < cfg["channel"].get("explore_share", 0.2)
     queries = ["explained shorts", "did you know shorts"] if explore else lane["queries"][:2]
     trends = []
+    days = sc.get("timely_lookback_days", 7) if lane.get("timely") and not explore else sc["lookback_days"]
     for q in queries:  # 100 quota units each
-        trends += youtube.top_recent(yt, q, cfg["channel"]["region"], sc["lookback_days"], sc["max_duration_s"])
+        trends += youtube.top_recent(yt, q, cfg["channel"]["region"], days, sc["max_duration_s"])
     now = time.time()
     for t in trends:
         con.execute("INSERT OR REPLACE INTO trends VALUES (?,?,?,?,?,?,?,?)",
@@ -53,7 +63,8 @@ Titles we've already made (do not repeat): {recent_titles}
 
 Reply with JSON only:
 {{"patterns": ["..."],
-  "briefs": [{{"topic": "...", "angle": "the specific question the video answers",
+  "briefs": [{{"topic": "...", "angle": "the specific question the video answers (this becomes the title)",
+              "timely": true if it depends on recent news (the writer will check facts on the web),
               "hook": "first line, under 12 words", "why_it_could_work": "...",
               "lane": "lane name", "inspired_by": ["trend titles"]}}],
   "new_lane": null or {{"name": "...", "queries": ["...", "..."], "reason": "..."}}}}"""
@@ -62,6 +73,7 @@ Reply with JSON only:
         b["patterns"] = out.get("patterns", [])
         b["explore"] = explore
         b["playbook_version"] = learnings.version()
+        b["timely"] = bool(b.get("timely")) or bool(lane.get("timely") and not explore)
         iid = db.create_item(con, stage="brief", title=b["topic"], brief=b)
         db.log(con, iid, "scout", f"brief created in lane '{b.get('lane')}'")
     if explore and out.get("new_lane"):

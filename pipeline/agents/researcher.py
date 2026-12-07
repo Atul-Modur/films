@@ -45,6 +45,10 @@ def _due(con, cfg):
     if r.get("enabled") is False:
         return False
     g = learnings.load()
+    if r.get("refresh_after"):  # a new steer in config.yaml (e.g. Atul's reference picks): rewrite at the next run
+        ra = datetime.fromisoformat(str(r["refresh_after"]).replace("Z", "+00:00")).timestamp()
+        if g.get("updated_at", 0) < ra <= time.time():
+            return True
     return time.time() - g.get("updated_at", 0) > float(r.get("every_days", 3.5)) * 86400
 
 
@@ -180,6 +184,8 @@ def run(con, cfg):
 
 ## Reference videos (other channels, public metadata, sorted by how far they outperform their channel size)
 {chr(10).join(fmt(i, v) for i, v in enumerate(top))}
+
+{"## Atul's own reference picks (the channel owner's chosen direction: weigh these above the search results)" + chr(10) + r["owner_references"] if r.get("owner_references") else ""}
 
 ## Our own videos (newest first; playbook = version they were made under)
 {json.dumps(own, ensure_ascii=False) if own else "none published yet"}

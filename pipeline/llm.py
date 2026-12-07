@@ -9,8 +9,10 @@ import json, os, shutil, subprocess, time
 from pathlib import Path
 from . import db
 
-def ask(prompt, cfg, model_key="writer", system=None, timeout=None, con=None, item_id=None):
-    """Every call is logged to llm_calls so the dashboard can show Claude usage."""
+def ask(prompt, cfg, model_key="writer", system=None, timeout=None, con=None, item_id=None, web=False):
+    """Every call is logged to llm_calls so the dashboard can show Claude usage.
+    web=True lets Claude search and read the web (Claude Agent SDK only), e.g. to check facts about recent news.
+    If that fails, the call is retried once without the web."""
     llm = cfg.get("llm", {})
     model = cfg["models"][model_key]
     timeout = timeout or llm.get("timeout_s", 240)
@@ -19,7 +21,16 @@ def ask(prompt, cfg, model_key="writer", system=None, timeout=None, con=None, it
         t = time.time()
         try:
             method = llm.get("method", "sdk")
-            text, u = _plan_call(prompt, model, system, timeout, method)
+            if web and method == "sdk":
+                try:
+                    text, u = _claude_sdk(prompt, model, system, max(timeout, 600), web=True)
+                except Exception as e:
+                    db.log_llm(con, item_id=item_id, agent=model_key, backend="subscription-sdk-web", model=model,
+                               ok=0, error=str(e)[:500], duration_ms=int((time.time()-t)*1000))
+                    t = time.time()
+                    text, u = _plan_call(prompt, model, system, timeout, method)
+            else:
+                text, u = _plan_call(prompt, model, system, timeout, method)
             db.log_llm(con, item_id=item_id, agent=model_key, backend=f"subscription-{method}", model=model, ok=1, **u)
             return text
         except Exception as e:
@@ -73,13 +84,14 @@ def _claude_cli(prompt, model, system, timeout):
         cache_read_tokens=usage.get("cache_read_input_tokens"),
         cost_usd=data.get("total_cost_usd"), duration_ms=data.get("duration_ms"))
 
-def _claude_sdk(prompt, model, system, timeout):
+def _claude_sdk(prompt, model, system, timeout, web=False):
     """Same plan login, but via the Claude Agent SDK, which ships its own Claude Code binary and
     loads none of your personal Claude settings, tool connections or hooks (common causes of hangs)."""
     import anyio
     from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
     env = {"ANTHROPIC_API_KEY": ""}  # never fall onto a paid key by accident
-    opts = ClaudeAgentOptions(model=model, system_prompt=system, max_turns=1, tools=[], allowed_tools=[],
+    web_tools = ["WebSearch", "WebFetch"] if web else []
+    opts = ClaudeAgentOptions(model=model, system_prompt=system, max_turns=12 if web else 1, tools=web_tools, allowed_tools=web_tools,
                               setting_sources=[], strict_mcp_config=True, mcp_servers={}, env=env,
                               cwd=str(Path(__file__).resolve().parent.parent))
     async def go():
