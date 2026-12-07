@@ -1,0 +1,96 @@
+"""Producer: script -> local voiceover -> 3D scene built and self-checked by the director agent ->
+full render -> independent visual QA (with one fix round). Output: output/<id>/video.mp4."""
+import json, subprocess
+from pathlib import Path
+from .. import db, tts, studio
+
+READY = True
+ROOT = Path(__file__).resolve().parent.parent.parent
+RENDER = ROOT / "render"
+FPS = 30
+
+def caption_chunks(text, start_f, frames, words_per_chunk=3):
+    words = text.split()
+    chunks = [" ".join(words[i:i + words_per_chunk]) for i in range(0, len(words), words_per_chunk)]
+    total = sum(len(c) for c in chunks) or 1
+    out, t = [], start_f
+    for c in chunks:  # time proportional to characters: close enough for 2-4 word captions
+        d = max(6, round(frames * len(c) / total))
+        out.append({"text": c.upper(), "start": t, "end": min(start_f + frames, t + d)})
+        t += d
+    return out
+
+def _render(cfg, props_path, out_dir, total, key):
+    studio.write_registry(key)
+    video = out_dir / "video.mp4"
+    r = subprocess.run([studio.npx(), "remotion", "render", "src/index.ts", "Explainer", str(video), f"--props={props_path}",
+                        "--log=error", f"--concurrency={(cfg.get('render') or {}).get('concurrency', 2)}", *studio.gl_args(cfg)],
+                       cwd=RENDER, capture_output=True, text=True, timeout=5400)
+    if r.returncode != 0 or not video.exists():
+        raise RuntimeError(f"render failed: {(r.stderr or r.stdout)[-1500:]}")
+    for name, scale, fmt in (("thumb.png", 1, "png"), ("thumb_small.jpg", 0.15, "jpeg")):
+        subprocess.run([studio.npx(), "remotion", "still", "src/index.ts", "Explainer", str(out_dir / name), f"--props={props_path}",
+                        f"--frame={min(45, total - 1)}", f"--scale={scale}", f"--image-format={fmt}", "--log=error", *studio.gl_args(cfg)],
+                       cwd=RENDER, capture_output=True, timeout=600)
+    return video
+
+def run_item(con, cfg, item):
+    """Any failure sends the item back to 'script' to retry next run; after 3 failures it is parked."""
+    try:
+        _produce(con, cfg, item)
+    except Exception as e:
+        fails = con.execute("SELECT COUNT(*) FROM events WHERE item_id=? AND agent='producer' AND level='error'",
+                            (item["id"],)).fetchone()[0] + 1
+        db.log(con, item["id"], "producer", f"failed ({fails}/3): {str(e)[:600]}", level="error")
+        db.update_item(con, item["id"], stage="parked" if fails >= 3 else "script")
+
+def _produce(con, cfg, item):
+    script = json.loads(item["script"])
+    out_dir = ROOT / "output" / str(item["id"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    db.update_item(con, item["id"], stage="producing")
+    key = f"v{item['id']}"
+
+    # 1) voiceover per scene -> exact scene timings
+    wavs = []
+    for i, s in enumerate(script["scenes"]):
+        p = out_dir / f"scene{i}.wav"
+        tts.synth(s["narration"], p, cfg, tone=s.get("tone"))
+        wavs.append(p)
+    pub = RENDER / "public" / str(item["id"])
+    pub.mkdir(parents=True, exist_ok=True)
+    spans = tts.concat(wavs, pub / "voice.wav")
+    scenes, captions = [], []
+    for i, (s, (st, d)) in enumerate(zip(script["scenes"], spans)):
+        sf, fr = round(st * FPS), max(FPS, round(d * FPS))
+        scenes.append({"index": i, "start": sf, "frames": fr, "onScreen": s["on_screen"], "elements": []})
+        captions += caption_chunks(s["narration"], sf, fr)
+    total = scenes[-1]["start"] + scenes[-1]["frames"] + 15
+    music_dir = RENDER / "public" / "music"
+    music = next(iter(sorted(music_dir.glob("*.mp3"))), None) if music_dir.exists() else None
+    props = {"fps": FPS, "totalFrames": total, "audio": f"{item['id']}/voice.wav", "video": key,
+             "music": f"music/{music.name}" if music else None, "scenes": scenes, "captions": captions}
+    props_path = out_dir / "props.json"
+    props_path.write_text(json.dumps(props), encoding="utf-8")
+
+    # 2) director agent builds the 3D scene and checks its own stills
+    db.log(con, item["id"], "producer", "director agent building 3D scene")
+    studio.direct(cfg, con, item, script, props_path, key)
+
+    # 3) full render + independent visual QA; one fix round, then give up (never publish a mismatch)
+    rounds = (cfg.get("studio") or {}).get("qa_fix_rounds", 1)
+    for attempt in range(rounds + 1):
+        video = _render(cfg, props_path, out_dir, total, key)
+        report = studio.visual_check(cfg, con, item, script, props_path, video)
+        bad = [s for s in report.get("scenes", []) if not s.get("pass")]
+        db.log(con, item["id"], "producer", f"visual QA: {len(report.get('scenes', [])) - len(bad)}/{len(report.get('scenes', []))} scenes pass")
+        (out_dir / "scene.tsx").write_text((studio.VIDEOS / f"{key}.tsx").read_text(encoding="utf-8"), encoding="utf-8")  # keep a copy
+        if not bad:
+            db.update_item(con, item["id"], stage="review", video_path=str(video))
+            return
+        if attempt < rounds:
+            notes = "\n".join(f"- scene {s['i']}: {s.get('problem', '')} -> {s.get('fix', '')}" for s in bad)
+            studio.direct(cfg, con, item, script, props_path, key, notes=notes)
+    db.update_item(con, item["id"], stage="parked", video_path=str(video),
+                   review_notes="Visual QA failed: " + "; ".join(f"scene {s['i']}: {s.get('problem', '')}" for s in bad))
+    db.log(con, item["id"], "producer", "parked: visuals still don't match the narration", level="warn")

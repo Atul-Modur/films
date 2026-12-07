@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Films · Sign in</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0E1A2B;color:#F4F1E8;font-family:"Segoe UI",Inter,Arial,sans-serif;
+background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:40px 40px}
+form{background:#15243A;padding:36px;border-radius:16px;width:300px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+h1{margin:0 0 4px;font-size:22px}p{margin:0 0 20px;color:#8AA0B8;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #2B3E58;background:#0E1A2B;color:#F4F1E8;font-size:15px}
+button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:8px;background:#FFC845;color:#0E1A2B;font-weight:700;font-size:15px;cursor:pointer}
+.err{color:#FF8B7E;font-size:13px;min-height:18px;margin-top:10px}
+</style></head><body>
+<form method="post" action="/api/login"><h1>Films pipeline</h1><p>Sign in to the dashboard</p>
+<input type="password" name="password" placeholder="Password" autofocus required>
+<button type="submit">Sign in</button><div class="err" id="err"></div></form><script>const e=new URLSearchParams(location.search).get('error');
+document.getElementById('err').textContent={bad:'Wrong password.',unset:'Set DASHBOARD_PASSWORD in Vercel, then redeploy.'}[e]||'';</script></body></html>

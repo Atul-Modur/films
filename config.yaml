@@ -1,0 +1,60 @@
+channel:
+  niche: "how things work"   # starting lane; the strategy adapts from here
+  # Topic lanes the scout can explore. Weights start here and are re-weighted
+  # automatically by the monitor based on how our videos perform.
+  lanes:
+    - {name: "how everyday things work", queries: ["how it works", "how does it work shorts", "how is it made"], weight: 0.5}
+    - {name: "engineering explained", queries: ["engineering explained", "how machines work"], weight: 0.2}
+    - {name: "science you didn't know", queries: ["science facts shorts", "physics explained"], weight: 0.15}
+    - {name: "tech explained", queries: ["how technology works", "tech explained shorts"], weight: 0.15}
+  explore_share: 0.2         # share of briefs drawn from trending outside our lanes, to find new winners
+
+  language: en
+  region: US
+style:
+  name: animated-explainer
+  aspect: "1080x1920"
+  target_seconds: [60, 90]
+voice:
+  engine: kokoro             # free local voice; falls back to the Windows voice
+  voice: am_michael          # try af_heart, am_adam, bm_george, af_bella
+  speed: 1.1
+  fallback_windows_voice: true
+render:
+  browser_executable: null   # leave null; Remotion downloads its own browser on first render
+  gl: angle                  # 3D rendering backend (angle uses your GPU on Windows)
+  concurrency: 2
+studio:
+  max_turns: 40              # director agent tool calls per pass
+  timeout_s: 2400
+  qa_fix_rounds: 1
+limits:
+  uploads_per_day: 2          # quota allows ~4-5; keep headroom for research
+  max_review_attempts: 3
+llm:
+  backend: subscription     # 'subscription' = your Claude plan via Claude Code; 'api' = API key
+  fallback_to_api: false    # true = use ANTHROPIC_API_KEY if the plan call fails
+  method: sdk               # how to reach your plan: 'sdk' (Claude Agent SDK) or 'cli' (claude -p)
+  timeout_s: 240            # give up on a single Claude call after this long
+models:
+  writer: claude-sonnet-5-5
+  director: claude-sonnet-5-5  # builds the 3D scenes; claude-opus-5-5 gives better visuals but uses more of your plan
+  reviewer: claude-sonnet-5-5
+  scout: claude-haiku-5-5
+scout:
+  run_every_hours: 24
+  min_brief_backlog: 3        # only scout when fewer briefs than this are waiting
+  briefs_per_run: 3
+  lookback_days: 14
+  max_duration_s: 120
+publish:
+  paused: false              # true = nothing uploads
+  privacy: private           # stays private until Google's API audit passes; then set to public
+  hours: [15, 16, 19, 20]    # local hours when uploads may go out
+monitor:
+  judge_at_hours: 72         # checkpoint used to score a video and decide on a rewrite
+  baseline_views: 500        # assumed median until we have 3+ videos to compare
+  rewrite_below: 0.5         # rewrite if views < half the channel median
+schedule:
+  tick_minutes: 15            # how often the runner advances items
+  monitor_checkpoints_hours: [24, 72, 168]

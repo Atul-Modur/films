@@ -1,0 +1,68 @@
+"""Helpers for the GitHub Actions run (.github/workflows/pipeline.yml). Not used on the laptop.
+
+  python scripts/ci.py prepare   # before a run: write secrets to files, adjust config for the cloud, fix stale items
+  python scripts/ci.py prune     # after a run: drop big files of videos that are already uploaded
+"""
+import os, shutil, sqlite3, sys
+from pathlib import Path
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+
+def prepare():
+    tok = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
+    if tok:
+        (ROOT / "token.json").write_text(tok, encoding="utf-8")
+    else:
+        print("::warning::YOUTUBE_TOKEN_JSON secret is empty, so uploads and stats are off")
+    if not os.getenv("CLAUDE_CODE_OAUTH_TOKEN"):
+        print("::warning::CLAUDE_CODE_OAUTH_TOKEN secret is empty, so no new videos can be made")
+
+    cfg_path = ROOT / "config.yaml"
+    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    r = cfg.setdefault("render", {})
+    r["gl"] = os.getenv("FILMS_RENDER_GL", "swangle")      # no GPU on GitHub's machines: software 3D
+    r["concurrency"] = int(os.getenv("FILMS_RENDER_CONCURRENCY", os.cpu_count() or 2))
+    r["browser_executable"] = None
+    v = cfg.setdefault("voice", {})
+    v["engine"] = os.getenv("FILMS_VOICE_ENGINE", "kokoro")  # Chatterbox needs ~3 GB of torch and is slow on CPU
+    v["fallback_windows_voice"] = False
+    cfg.setdefault("llm", {})["method"] = "sdk"
+    cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+    db = ROOT / "data" / "pipeline.db"
+    (ROOT / "data" / "runner.lock").unlink(missing_ok=True)
+    if db.exists():
+        con = sqlite3.connect(db)
+        # Only one cloud run happens at a time, so anything still "producing" was cut off last time.
+        n = con.execute("UPDATE items SET stage='script' WHERE stage='producing'").rowcount
+        con.commit()
+        if n:
+            print(f"reset {n} interrupted video(s) back to 'script'")
+
+def prune():
+    """Keep thumbnails and props for the dashboard; delete video/audio of uploaded or finished items."""
+    db, out = ROOT / "data" / "pipeline.db", ROOT / "output"
+    (ROOT / "data" / "runner.lock").unlink(missing_ok=True)
+    if not (db.exists() and out.exists()):
+        return
+    con = sqlite3.connect(db)
+    for d in out.iterdir():  # keep the director's 3D scene with its video, for re-renders and debugging
+        tsx = ROOT / "render" / "src" / "videos" / f"v{d.name}.tsx"
+        if d.is_dir() and tsx.exists():
+            shutil.copy2(tsx, d / "scene.tsx")
+    finished = {str(i) for (i,) in con.execute("SELECT id FROM items WHERE stage IN ('live','done','failed')")}
+    known = {str(i) for (i,) in con.execute("SELECT id FROM items")}
+    for d in out.iterdir():
+        if not d.is_dir():
+            continue
+        if d.name not in known:
+            shutil.rmtree(d)
+            continue
+        if d.name in finished:
+            for f in d.iterdir():
+                if f.suffix in (".mp4", ".wav"):
+                    f.unlink()
+
+if __name__ == "__main__":
+    {"prepare": prepare, "prune": prune}[sys.argv[1]]()

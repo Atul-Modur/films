@@ -1,0 +1,101 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Films pipeline</title>
+<style>
+:root{--bg:#0E1A2B;--panel:#15243A;--line:#2B3E58;--ink:#F4F1E8;--muted:#8AA0B8;--accent:#FFC845;--warn:#FF8B7E;--good:#6FD3A0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Inter,Arial,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0}header .meta{color:var(--muted);font-size:13px}header a{margin-left:auto;color:var(--muted)}
+main>*{min-width:0}main{padding:20px 24px;display:grid;gap:20px;max-width:1500px;margin:auto}
+section{background:var(--panel);border-radius:14px;padding:18px}
+h2{font-size:15px;margin:0 0 12px;display:flex;gap:8px;align-items:baseline}h2 small{color:var(--muted);font-weight:400}
+.needs{border:1px solid var(--accent)}.needs li{margin:6px 0}.needs a{color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--bg);border-radius:10px;padding:14px}.tile .v{font-size:26px;font-weight:700}.tile .l{color:var(--muted);font-size:12px}
+.board{display:grid;grid-template-columns:repeat(10,minmax(140px,1fr));gap:10px;overflow-x:auto}
+.col{background:var(--bg);border-radius:10px;padding:8px;min-height:120px}
+.col h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:2px 4px 8px;display:flex;justify-content:space-between}
+.card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;cursor:pointer;border:1px solid transparent}
+.card:hover{border-color:var(--accent)}.card img{width:100%;border-radius:6px;display:block;margin-bottom:6px}
+.card .t{font-size:13px;font-weight:600}.card .s{font-size:11px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:1000px){.grid2{grid-template-columns:1fr}.board{grid-template-columns:repeat(10,160px)}}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line);padding:6px}
+td{padding:6px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+.hbar{height:10px;background:rgba(255,255,255,.06);border-radius:5px;min-width:80px}.hbar i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.cols{display:flex;align-items:flex-end;gap:4px;height:140px;border-bottom:1px solid var(--line);padding-top:8px}
+.cols div{flex:1;max-width:36px;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.cols div:hover{opacity:.75}.xl{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:4px}
+#tip{position:fixed;pointer-events:none;background:#000c;padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:9}
+.log{max-height:320px;overflow:auto;font-size:12px}.log div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.log .warn{color:var(--accent)}.log .error{color:var(--warn)}.muted{color:var(--muted)}
+.pill{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line)}.pill.private{background:#5a3b12;color:var(--accent)}.pill.public{background:#123f2c;color:var(--good)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:860px;width:92vw}
+dialog video{max-height:70vh;border-radius:8px;background:#000}dialog .d{display:flex;gap:18px}dialog pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
+button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+</style></head><body>
+<header><h1>Films pipeline</h1><span class="meta" id="meta"></span><a href="/logout">Sign out</a></header>
+<main>
+<section class="needs" id="needs" hidden><h2>Needs you</h2><ul id="needsList"></ul></section>
+<div class="tiles" id="tiles"></div>
+<section><h2>Pipeline <small>where every video is right now</small></h2><div class="board" id="board"></div></section>
+<section><h2>Performance <small>latest checkpoint per video</small></h2><table id="perf"></table></section>
+<div class="grid2">
+ <section><h2>Claude usage <small id="ubackend"></small></h2><div class="tiles" id="utiles"></div>
+  <h2 style="margin-top:16px">Tokens per day <small>last 30 days</small></h2><div class="cols" id="udays"></div><div class="xl" id="udaysx"></div>
+  <h2 style="margin-top:16px">By agent</h2><table id="uagents"></table><p class="muted" style="font-size:12px">Cost is what these calls would cost on the paid API. On your plan they count against your plan's usage limits; your remaining allowance is in the Claude app under Settings → Usage.</p></section>
+ <section><h2>Topic strategy <small>share of new videos per lane, adapts to performance</small></h2><table id="lanes"></table>
+  <h2 style="margin-top:16px">Trending right now <small>what the scout saw last</small></h2><table id="trends"></table></section>
+</div>
+<section><h2>Activity</h2><div class="log" id="log"></div></section>
+</main>
+<div id="tip"></div>
+<dialog id="dlg"><button class="x" onclick="dlg.close()">×</button><div id="dbody"></div></dialog>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n==null?'–':Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
+const usd=n=>n==null?'–':'$'+Number(n).toFixed(2);
+const ago=t=>{if(!t)return'never';const s=Date.now()/1000-t;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<172800?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
+const LABEL={brief:'Brief',script:'Script',producing:'Producing',review:'Review',scheduled:'Scheduled',live:'Live',rewrite:'Rewrite',done:'Done',parked:'Parked',failed:'Failed'};
+let S=null;
+function tip(el,html){el.onmousemove=e=>{const t=$('tip');t.innerHTML=html;t.style.display='block';t.style.left=e.clientX+12+'px';t.style.top=e.clientY+12+'px'};el.onmouseleave=()=>$('tip').style.display='none'}
+async function load(){
+ const r=await fetch('/api/state');if(r.status===401){location='/login';return}S=await r.json();render()}
+function render(){
+ $('meta').textContent=`${S.config.niche} · uploads ${S.config.privacy} · up to ${S.config.uploads_per_day}/day · last activity ${ago(S.last_activity)}`;
+ $('needs').hidden=!S.needs.length;$('needsList').innerHTML=S.needs.map(n=>`<li>${esc(n.text)} ${n.link?`<a href="${esc(n.link)}" target="_blank">Open</a>`:''}</li>`).join('');
+ const live=S.items.filter(i=>i.stage==='live'||i.stage==='done'), views=live.reduce((a,i)=>a+(i.metrics?.views||0),0);
+ const inflight=S.items.filter(i=>['brief','script','producing','review','scheduled','rewrite'].includes(i.stage)).length;
+ $('tiles').innerHTML=[['In progress',inflight],['Published',live.length],['Total views',fmt(views)],['Claude calls today',fmt(S.usage.today.calls)],['Tokens today',fmt((S.usage.today.input||0)+(S.usage.today.output||0))]]
+  .map(([l,v])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ $('board').innerHTML=S.stages.map(st=>{const its=S.items.filter(i=>i.stage===st);
+  return `<div class="col"><h3>${LABEL[st]}<span>${its.length}</span></h3>${its.slice(0,25).map(i=>`<div class="card" onclick="openItem(${i.id})">
+  ${i.has_thumb?`<img src="/media/${i.id}/thumb.png" loading="lazy">`:''}<div class="t">${esc(i.title||'Untitled')}</div>
+  <div class="s">#${i.id}${i.parent_id?` · rewrite of #${i.parent_id}`:''} · ${ago(i.updated_at)}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</div></div>`).join('')}</div>`}).join('');
+ const maxv=Math.max(1,...live.map(i=>i.metrics?.views||0));
+ $('perf').innerHTML='<tr><th>Video</th><th>Status</th><th class="n">Age</th><th class="n">Views</th><th></th><th class="n">Avg viewed</th><th class="n">Likes</th><th class="n">Subs</th></tr>'+
+  (live.length?live.map(i=>{const m=i.metrics||{};return `<tr><td><a style="color:var(--ink)" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">${esc(i.title)}</a></td>
+  <td><span class="pill ${i.privacy}">${esc(i.privacy||i.stage)}</span></td><td class="n">${m.hours_since_publish?m.hours_since_publish+'h':'–'}</td><td class="n">${fmt(m.views)}</td>
+  <td style="width:22%"><div class="hbar"><i style="width:${(m.views||0)/maxv*100}%"></i></div></td><td class="n">${m.avg_view_pct!=null?fmt(m.avg_view_pct)+'%':'–'}</td><td class="n">${fmt(m.likes)}</td><td class="n">${fmt(m.subs_gained)}</td></tr>`}).join('')
+  :'<tr><td colspan="8" class="muted">Nothing published yet.</td></tr>');
+ const U=S.usage;$('ubackend').textContent=U.backend==='subscription'?'running on your Claude plan':'running on the API key';
+ $('utiles').innerHTML=[['Calls today',fmt(U.today.calls)],['Tokens today',fmt((U.today.input||0)+(U.today.output||0))],['API-equivalent today',usd(U.today.cost)],
+  ['Avg tokens / video',fmt(U.per_video.avg_tokens)],['Failed calls today',fmt(U.today.errors||0)]].map(([l,v])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ const days=[...U.by_day].reverse(), maxt=Math.max(1,...days.map(d=>d.tokens||0));
+ $('udays').innerHTML=days.length?days.map(d=>`<div data-d="${d.d}" style="height:${(d.tokens||0)/maxt*100}%"></div>`).join(''):'<span class="muted">No Claude calls yet.</span>';
+ [...$('udays').children].forEach((el,k)=>{const d=days[k];if(d)tip(el,`<b>${d.d}</b><br>${fmt(d.tokens)} tokens<br>${d.calls} calls<br>${usd(d.cost)} API-equivalent`)});
+ $('udaysx').innerHTML=days.length?`<span>${days[0].d}</span><span>${days[days.length-1].d}</span>`:'';
+ $('uagents').innerHTML='<tr><th>Agent</th><th class="n">Calls</th><th class="n">Tokens</th><th class="n">API-equivalent</th></tr>'+U.by_agent.map(a=>`<tr><td>${esc(a.agent)}</td><td class="n">${fmt(a.calls)}</td><td class="n">${fmt(a.tokens)}</td><td class="n">${usd(a.cost)}</td></tr>`).join('')
+  +(U.last_error.length?`<tr><td colspan="4" class="muted">Last error (${ago(U.last_error[0].at)}): ${esc(U.last_error[0].error).slice(0,200)}</td></tr>`:'');
+ const lanes=[...S.strategy.lanes].sort((a,b)=>b.weight-a.weight);
+ $('lanes').innerHTML=lanes.map(l=>`<tr><td>${esc(l.name)}${l.why?` <span class="pill" title="${esc(l.why)}">new</span>`:''}</td><td style="width:45%"><div class="hbar"><i style="width:${l.weight*100}%"></i></div></td><td class="n">${Math.round(l.weight*100)}%</td></tr>`).join('');
+ $('trends').innerHTML='<tr><th>Title</th><th class="n">Views/hr</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views_per_hour)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="muted">The scout hasn\'t run yet.</td></tr>');
+ $('log').innerHTML=S.events.map(e=>`<div class="${e.level}"><span class="muted">${new Date(e.at*1000).toLocaleString()} · ${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
+}
+function openItem(id){const i=S.items.find(x=>x.id===id);const m=i.metrics;
+ $('dbody').innerHTML=`<h2>#${i.id} ${esc(i.title)}</h2><div class="d">${i.has_thumb?`<video src="/media/${i.id}/video.mp4" controls width="300"></video>`:''}
+ <div><p><b>Stage:</b> ${LABEL[i.stage]} ${i.youtube_id?`· <a style="color:var(--accent)" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">YouTube</a>`:''}</p>
+ ${m?`<p><b>Views:</b> ${fmt(m.views)} at ${m.hours_since_publish}h · avg viewed ${m.avg_view_pct!=null?fmt(m.avg_view_pct)+'%':'–'}</p>`:''}
+ <p><b>Review attempts:</b> ${i.review_attempts}</p>${i.review_notes?`<p><b>Notes</b></p><pre>${esc(i.review_notes)}</pre>`:''}
+ <p><b>History</b></p><pre>${S.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n')||'–'}</pre></div></div>`;
+ $('dlg').showModal()}
+load();setInterval(load,30000);
+</script></body></html>

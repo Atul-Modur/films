@@ -1,0 +1,22 @@
+{
+  "name": "films-render",
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "remotion": "4.0.548",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "0.170.0",
+    "@react-three/fiber": "8.17.10",
+    "@react-three/drei": "9.117.0",
+    "@remotion/three": "4.0.548"
+  },
+  "devDependencies": {
+    "typescript": "5.6.3",
+    "@types/react": "18.3.12",
+    "@types/three": "0.170.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true
+  }
+}

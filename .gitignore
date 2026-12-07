@@ -1,0 +1,10 @@
+.env
+secrets/
+client_secret*.json
+token.json
+models/
+data/
+output/
+.venv/
+__pycache__/
+node_modules/

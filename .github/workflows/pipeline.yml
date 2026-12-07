@@ -1,0 +1,130 @@
+# Runs the Shorts pipeline on GitHub's free machines, so the laptop can be off.
+#  - "produce" (twice a day): find topics, write, build + render ONE 3D video, review it
+#  - "light" (twice a day, in posting hours): upload a ready video, check stats
+# Everything the pipeline remembers (database, topic strategy, videos waiting to upload) is
+# ENCRYPTED with the STATE_KEY secret and kept on the "state" branch, because this repo is public.
+# Logs are public too, so the run prints only counts, never titles, scripts or links.
+name: pipeline
+
+on:
+  schedule:
+    - cron: "17 13 * * *"   # produce: ~5-6 AM California time
+    - cron: "17 17 * * *"   # produce: ~9-10 AM California time
+    - cron: "10 23 * * *"   # light: ~3-4 PM California time
+    - cron: "10 3 * * *"    # light: ~7-8 PM California time
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "produce = make a video, light = upload + stats only"
+        type: choice
+        options: [produce, light]
+        default: produce
+
+concurrency:
+  group: pipeline          # never two runs at once (they'd fight over the state)
+  cancel-in-progress: false
+
+permissions:
+  contents: write          # to save the state branch
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (startsWith(github.event.schedule, '17 ') && 'produce' || 'light') }}
+      TZ: ${{ vars.TZ || 'America/Los_Angeles' }}   # posting hours in config.yaml are in this time zone
+      PYTHONUNBUFFERED: "1"
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      WEB_SYNC_URL: ${{ secrets.WEB_SYNC_URL }}
+      SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+      STATE_KEY: ${{ secrets.STATE_KEY }}
+      FILMS_MAX_PRODUCE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore saved state
+        run: |
+          if [ -z "$STATE_KEY" ]; then echo "::error::Add the STATE_KEY secret first (see SETUP-GITHUB.md)"; exit 1; fi
+          if git fetch --depth=1 origin state 2>/dev/null; then
+            mkdir -p /tmp/enc && git archive FETCH_HEAD | tar -x -C /tmp/enc
+            cat /tmp/enc/state.tar.enc.* | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:STATE_KEY | tar -x
+            echo "state restored"
+          else
+            echo "no saved state yet (first run)"
+          fi
+          touch /tmp/state_ok   # only save at the end if the restore worked, so state is never wiped
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v4
+        if: env.MODE == 'produce'
+        with:
+          node-version: "22"
+
+      - name: Cache render packages and voice model
+        if: env.MODE == 'produce'
+        uses: actions/cache@v4
+        with:
+          path: |
+            render/node_modules
+            models
+          key: render-${{ runner.os }}-${{ hashFiles('render/package.json') }}-kokoro-v1
+
+      - name: Install render packages
+        if: env.MODE == 'produce'
+        working-directory: render
+        run: |
+          [ -d node_modules/remotion ] || npm install --no-audit --no-fund
+          npx remotion browser ensure
+
+      - name: Prepare
+        run: python scripts/ci.py prepare
+
+      - name: Run pipeline
+        run: |
+          if [ "$MODE" = light ]; then export FILMS_AGENTS=publisher,monitor; fi
+          python -m pipeline.runner
+          python - <<'PY'
+          # counts only: this log is public
+          import time
+          from pipeline import db
+          con = db.connect()
+          for r in con.execute("SELECT stage, COUNT(*) n FROM items GROUP BY stage"):
+              print(f"videos in {r['stage']}: {r['n']}")
+          since = time.time() - 4 * 3600
+          for r in con.execute("SELECT agent, level, COUNT(*) n FROM events WHERE at>? GROUP BY agent, level", (since,)):
+              print(f"{r['agent']} {r['level']}: {r['n']}")
+          errs = con.execute("SELECT COUNT(*) FROM events WHERE at>? AND level='error'", (since,)).fetchone()[0]
+          if errs:
+              print(f"::warning::{errs} error(s) this run; details are on the dashboard")
+          PY
+
+      - name: Save state
+        if: always()
+        run: |
+          python scripts/ci.py prune || true
+          [ -n "$STATE_KEY" ] && [ -f /tmp/state_ok ] || exit 0
+          [ -d data ] || exit 0
+          rm -rf /tmp/state && mkdir -p /tmp/state
+          dirs="data"; [ -d output ] && dirs="data output"
+          # encrypted, in 90 MB pieces (GitHub refuses files over 100 MB)
+          tar -c $dirs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:STATE_KEY \
+            | split -b 90m -d - /tmp/state/state.tar.enc.
+          ls -la /tmp/state
+          cd /tmp/state
+          git init -q -b state
+          git config user.name "films-bot"
+          git config user.email "films-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "state after run ${{ github.run_number }} ($MODE)" || exit 0
+          # one commit, overwritten each time, so the repo doesn't grow with old videos
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" state:state

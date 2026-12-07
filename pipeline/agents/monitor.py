@@ -1,0 +1,94 @@
+"""Performance monitor: tracks each live video, scores it against the channel, re-weights the
+topic strategy, and queues a rewrite for underperformers."""
+import json, statistics, time
+from datetime import datetime, timezone
+from googleapiclient.discovery import build
+from .. import auth, db, llm, strategy
+from ..jsonout import parse
+
+READY = True
+SYSTEM = "You diagnose why a YouTube Short underperformed and write a precise rewrite plan."
+
+def _fetch(yt, yta, vid, since):
+    v = yt.videos().list(id=vid, part="statistics,status").execute()["items"]
+    if not v:
+        return None
+    v = v[0]
+    m = {"views": int(v["statistics"].get("viewCount", 0)), "likes": int(v["statistics"].get("likeCount", 0)),
+         "privacy": v["status"]["privacyStatus"], "avg_view_pct": None, "avg_view_seconds": None, "subs_gained": None}
+    try:  # Analytics lags 1-2 days; fine to be empty early on
+        r = yta.reports().query(ids="channel==MINE", startDate=since, endDate=datetime.now().strftime("%Y-%m-%d"),
+                                metrics="averageViewPercentage,averageViewDuration,subscribersGained",
+                                filters=f"video=={vid}").execute()
+        if r.get("rows"):
+            m["avg_view_pct"], m["avg_view_seconds"], m["subs_gained"] = r["rows"][0]
+    except Exception:
+        pass
+    return m
+
+def _check_privacy(con, item):
+    """Hourly while not public, so the dashboard can flag videos waiting on a manual 'make public'."""
+    if item["privacy"] == "public" or time.time() - (item["privacy_checked_at"] or 0) < 3600:
+        return
+    yt = build("youtube", "v3", credentials=auth.credentials(), cache_discovery=False)
+    v = yt.videos().list(id=item["youtube_id"], part="status").execute()["items"]
+    p = v[0]["status"]["privacyStatus"] if v else "deleted"
+    upd = {"privacy": p, "privacy_checked_at": time.time()}
+    if p == "public":
+        upd["published_at"] = time.time()  # performance clock starts when it actually goes public
+        db.log(con, item["id"], "monitor", "now public, tracking performance")
+    db.update_item(con, item["id"], **upd)
+
+def run_item(con, cfg, item):
+    _check_privacy(con, item)
+    item = con.execute("SELECT * FROM items WHERE id=?", (item["id"],)).fetchone()
+    if item["privacy"] != "public":
+        return
+    hours = (time.time() - item["published_at"]) / 3600
+    checkpoints = cfg["schedule"]["monitor_checkpoints_hours"]
+    done = {round(r[0]) for r in con.execute("SELECT hours_since_publish FROM metrics WHERE item_id=?", (item["id"],))}
+    due = [c for c in checkpoints if hours >= c and c not in done]
+    if not due:
+        return
+    creds = auth.credentials()
+    yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
+    yta = build("youtubeAnalytics", "v2", credentials=creds, cache_discovery=False)
+    since = datetime.fromtimestamp(item["published_at"], timezone.utc).strftime("%Y-%m-%d")
+    m = _fetch(yt, yta, item["youtube_id"], since)
+    if m is None:
+        db.update_item(con, item["id"], stage="failed")
+        db.log(con, item["id"], "monitor", "video no longer exists on YouTube", level="error")
+        return
+    c = due[0]
+    con.execute("INSERT INTO metrics VALUES (?,?,?,?,?,?,?,?)", (item["id"], time.time(), c, m["views"],
+                m["avg_view_pct"], m["avg_view_seconds"], m["likes"], m["subs_gained"]))
+    con.commit()
+    db.log(con, item["id"], "monitor", f"{c}h: {m['views']} views, {m['avg_view_pct'] or '?'}% avg viewed")
+
+    if c != cfg["monitor"]["judge_at_hours"]:
+        return
+    peers = [r[0] for r in con.execute("SELECT views FROM metrics WHERE hours_since_publish=? AND item_id != ?", (c, item["id"]))]
+    median = statistics.median(peers) if len(peers) >= 3 else cfg["monitor"]["baseline_views"]
+    score = (m["views"] + 1) / (median + 1)
+    brief = json.loads(item["brief"])
+    strategy.reweight(strategy.load(cfg), {brief.get("lane", ""): score},
+                      f"'{item['title']}' scored {score:.2f}x median at {c}h")
+    db.log(con, item["id"], "monitor", f"score {score:.2f}x channel median ({median:.0f} views)")
+
+    is_rewrite = item["parent_id"] is not None
+    if score < cfg["monitor"]["rewrite_below"] and not is_rewrite:
+        script = json.loads(item["script"])
+        prompt = f"""Our Short underperformed: {m['views']} views at {c}h vs channel median {median:.0f};
+average viewed {m['avg_view_pct']}%.
+Script: {json.dumps(script)}
+Top trending titles right now: {[r[0] for r in con.execute("SELECT title FROM trends ORDER BY views_per_hour DESC LIMIT 10")]}
+Diagnose the likely cause (hook, topic, title, pacing, payoff) and say whether a rewrite is worth it.
+JSON only: {{"diagnosis": "...", "rewrite": true, "plan": "concrete changes for the writer"}}"""
+        d = parse(llm.ask(prompt, cfg, model_key="reviewer", system=SYSTEM, con=con, item_id=item["id"]))
+        db.log(con, item["id"], "monitor", "diagnosis: " + d["diagnosis"])
+        if d.get("rewrite"):
+            nid = db.create_item(con, stage="rewrite", parent_id=item["id"], title=item["title"] + " (v2)",
+                                 brief=brief, review_notes=d["diagnosis"] + " PLAN: " + d["plan"])
+            db.log(con, nid, "monitor", f"rewrite queued for #{item['id']}")
+    if c == max(checkpoints):
+        db.update_item(con, item["id"], stage="done")

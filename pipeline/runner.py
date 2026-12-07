@@ -1,0 +1,101 @@
+"""One tick of the pipeline. Task Scheduler runs this every few minutes.
+Each agent picks up items waiting in its stage and moves them forward.
+Agents that aren't built yet are skipped, so the runner is safe to schedule now."""
+import importlib, os, time, traceback
+from pathlib import Path
+from . import db, config
+
+LOCK = Path(__file__).resolve().parent.parent / "data" / "runner.lock"
+
+# (module, stage it consumes)
+AGENTS = [
+    ("scout", None),          # creates new briefs
+    ("writer", "brief"),
+    ("producer", "script"),
+    ("reviewer", "review"),
+    ("publisher", "scheduled"),
+    ("monitor", "live"),
+    ("writer", "rewrite"),
+]
+
+CLAUDE_AGENTS = {"scout", "writer", "producer", "reviewer", "monitor"}
+
+def _claude_ok(con, cfg):
+    """Check Claude Code answers before agents spend a long timeout on it. Result cached 30 min."""
+    if cfg.get("llm", {}).get("backend", "subscription") != "subscription":
+        return True
+    row = con.execute("SELECT at, level FROM events WHERE agent='claude-health' ORDER BY at DESC LIMIT 1").fetchone()
+    if row and time.time() - row["at"] < 1800:
+        return row["level"] == "info"
+    from . import llm
+    err = llm.health(cfg)
+    db.log(con, None, "claude-health", "Claude Code OK" if not err else f"Claude Code not responding: {err}",
+           level="info" if not err else "error")
+    return err is None
+
+def _agent_filter():
+    """FILMS_AGENTS=publisher,monitor limits a run to those agents (the cloud's light runs use this)."""
+    v = os.getenv("FILMS_AGENTS", "").strip()
+    return {a.strip() for a in v.split(",") if a.strip()} or None
+
+def tick():
+    cfg = config.load()
+    con = db.connect()
+    claude_ok = None
+    only = _agent_filter()
+    max_produce = int(os.getenv("FILMS_MAX_PRODUCE", "0") or 0)  # 0 = no cap
+    for name, stage in AGENTS:
+        if only and name not in only:
+            continue
+        if name in CLAUDE_AGENTS:
+            if stage is not None and not db.items_in(con, stage):
+                continue  # nothing waiting, so no need to wake Claude
+            if name == "scout":
+                from .agents import scout
+                if not scout._due(con, cfg):
+                    continue
+            if claude_ok is None:
+                claude_ok = _claude_ok(con, cfg)
+            if not claude_ok and name != "monitor":
+                continue
+        try:
+            mod = importlib.import_module(f"pipeline.agents.{name}")
+        except ModuleNotFoundError:
+            continue
+        if not getattr(mod, "READY", False):
+            continue
+        try:
+            if stage is None:
+                mod.run(con, cfg)
+            else:
+                items = db.items_in(con, stage)
+                if name == "producer" and max_produce:
+                    items = items[:max_produce]  # cap renders per run to fit the cloud's free minutes
+                for item in items:
+                    mod.run_item(con, cfg, item)
+        except Exception:
+            db.log(con, None, name, traceback.format_exc(), level="error")
+
+def main():
+    """Skip this tick if the previous one is still running (renders can take a while)."""
+    LOCK.parent.mkdir(exist_ok=True)
+    import sys
+    if sys.stdout is None or sys.stderr is None:  # pythonw (scheduled task) has no console:
+        log = open(LOCK.parent / "runner.log", "a", encoding="utf-8", buffering=1)  # progress bars/warnings go here
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
+    if LOCK.exists() and time.time() - LOCK.stat().st_mtime < 3 * 3600:
+        return
+    LOCK.write_text(str(os.getpid()))
+    try:
+        tick()
+        try:
+            from . import sync
+            sync.push()
+        except Exception:
+            db.log(db.connect(), None, "sync", traceback.format_exc()[-800:], level="error")
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,46 @@
+"""Publisher: uploads reviewed videos on a schedule with AI disclosure set."""
+import json, time
+from datetime import datetime
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+from pathlib import Path
+from .. import auth, db
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+READY = True
+
+def _slot_open(con, cfg):
+    p = cfg["publish"]
+    if p.get("paused"):
+        return False
+    if datetime.now().hour not in p["hours"]:
+        return False
+    day_start = datetime.now().replace(hour=0, minute=0, second=0).timestamp()
+    q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded%'"
+    done = con.execute(f"SELECT COUNT(*) {q} AND at >= ?", (day_start,)).fetchone()[0]
+    last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
+    return done < cfg["limits"]["uploads_per_day"] and time.time() - last > 3600
+
+def run_item(con, cfg, item):
+    if not _slot_open(con, cfg):
+        return
+    script = json.loads(item["script"])
+    video = Path(item["video_path"] or "")
+    if not video.exists():  # path saved on another machine (laptop <-> cloud): use this machine's output folder
+        video = ROOT / "output" / str(item["id"]) / "video.mp4"
+    yt = build("youtube", "v3", credentials=auth.credentials(), cache_discovery=False)
+    body = {
+        "snippet": {"title": script["title"][:100], "description": script["description"],
+                    "tags": script.get("tags", [])[:15], "categoryId": "27"},  # Education
+        "status": {"privacyStatus": cfg["publish"]["privacy"], "selfDeclaredMadeForKids": False,
+                   "containsSyntheticMedia": True},
+    }
+    req = yt.videos().insert(part="snippet,status", body=body,
+                             media_body=MediaFileUpload(str(video), chunksize=-1, resumable=True))
+    resp = None
+    while resp is None:
+        _, resp = req.next_chunk()
+    db.update_item(con, item["id"], stage="live", youtube_id=resp["id"], published_at=time.time(),
+                   privacy=cfg["publish"]["privacy"], privacy_checked_at=time.time())
+    db.log(con, item["id"], "publisher", f"uploaded as {cfg['publish']['privacy']}: https://youtube.com/shorts/{resp['id']}")
