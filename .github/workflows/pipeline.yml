@@ -1,6 +1,9 @@
 # Runs the Shorts pipeline on GitHub's free machines, so the laptop can be off.
 #  - "produce" (twice a day): find topics, write, build + render ONE 3D video, review it
 #  - "light" (every hour): upload a ready video once its slot (3 PM, 7 PM) is due, check stats
+#  - "localize" (twice a day, overnight US time): study top explainer videos and update the learned
+#    playbook (about twice a week), then make ONE dubbed version (Spanish, Portuguese, Hindi or French)
+#    of a published video. The playbook is mirrored to pipeline/prompts/learned.md on main.
 # Everything the pipeline remembers (database, topic strategy, videos waiting to upload) is
 # ENCRYPTED with the STATE_KEY secret and kept on the "state" branch, because this repo is public.
 # Logs are public too, so the run prints only counts, never titles, scripts or links.
@@ -12,12 +15,14 @@ on:
     - cron: "17 13 * * *"   # produce: ~5-6 AM California time
     - cron: "17 17 * * *"   # produce: ~9-10 AM California time
     - cron: "10 * * * *"    # light, every hour: posts as soon as an upload slot is due, checks stats, syncs the dashboard
+    - cron: "37 7 * * *"    # localize: research (when due) + one dubbed version, ~11 PM California time
+    - cron: "37 10 * * *"   # localize: one more dubbed version, ~2 AM California time
   workflow_dispatch:
     inputs:
       mode:
-        description: "produce = make a video, light = upload + stats only"
+        description: "produce = make a video, light = upload + stats only, localize = research + dubbed version"
         type: choice
-        options: [produce, light]
+        options: [produce, light, localize]
         default: produce
       approve:
         description: "Optional: video number to approve for upload (e.g. a parked one you like)"
@@ -40,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 170
     env:
-      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (startsWith(github.event.schedule, '17 ') && 'produce' || 'light') }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (startsWith(github.event.schedule, '17 ') && 'produce' || (startsWith(github.event.schedule, '37 ') && 'localize' || 'light')) }}
       TZ: ${{ vars.TZ || 'America/Los_Angeles' }}   # posting hours in config.yaml are in this time zone
       PYTHONUNBUFFERED: "1"
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
@@ -89,23 +94,27 @@ jobs:
         run: python scripts/ci.py prepare
 
       - name: Cache Chatterbox voice model
-        if: env.MODE == 'produce' && env.VOICE_ENGINE == 'chatterbox'
+        if: env.MODE != 'light' && env.VOICE_ENGINE == 'chatterbox'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: chatterbox-hf-v1
+          key: chatterbox-hf-${{ env.MODE == 'localize' && 'mtl-' || '' }}v1   # localize also needs the multilingual model
 
       - name: Install Chatterbox (CPU)
-        if: env.MODE == 'produce' && env.VOICE_ENGINE == 'chatterbox'
+        if: env.MODE != 'light' && env.VOICE_ENGINE == 'chatterbox'
         run: pip install chatterbox-tts --extra-index-url https://download.pytorch.org/whl/cpu
 
+      - name: Fonts for other scripts (Hindi captions)
+        if: env.MODE == 'localize'
+        run: sudo apt-get install -y -qq fonts-noto-core >/dev/null || true
+
       - uses: actions/setup-node@v4
-        if: env.MODE == 'produce'
+        if: env.MODE != 'light'
         with:
           node-version: "22"
 
       - name: Cache render packages and voice model
-        if: env.MODE == 'produce'
+        if: env.MODE != 'light'
         uses: actions/cache@v4
         with:
           path: |
@@ -114,7 +123,7 @@ jobs:
           key: render-${{ runner.os }}-${{ hashFiles('render/package.json') }}-kokoro-v1
 
       - name: Install render packages
-        if: env.MODE == 'produce'
+        if: env.MODE != 'light'
         working-directory: render
         run: |
           [ -d node_modules/remotion ] || npm install --no-audit --no-fund
@@ -123,6 +132,8 @@ jobs:
       - name: Run pipeline
         run: |
           if [ "$MODE" = light ]; then export FILMS_AGENTS=publisher,monitor; fi
+          if [ "$MODE" = produce ]; then export FILMS_AGENTS=publisher,monitor,scout,writer,producer,reviewer; fi
+          if [ "$MODE" = localize ]; then export FILMS_AGENTS=publisher,monitor,researcher,localizer; fi
           python -m pipeline.runner
           python - <<'PY'
           # counts only: this log is public
@@ -142,6 +153,28 @@ jobs:
       - name: Send video previews to the dashboard
         if: always()
         run: python scripts/ci.py previews || true
+
+      - name: Publish the learned playbook to the repo
+        if: always() && env.MODE == 'localize'
+        run: |
+          # general lessons only (no other channels' titles, names or numbers), so it is safe in a public repo;
+          # a commit here also counts as repo activity, which keeps GitHub from pausing the schedule
+          [ -f data/learned.md ] || exit 0
+          cmp -s data/learned.md pipeline/prompts/learned.md && exit 0
+          # in a fresh clone, because this checkout has run-time edits (config.yaml) that must not be committed
+          for i in 1 2 3; do
+            rm -rf /tmp/pb && git clone -q --depth=1 --branch main \
+              "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" /tmp/pb || { sleep 5; continue; }
+            cp data/learned.md /tmp/pb/pipeline/prompts/learned.md
+            cd /tmp/pb
+            git config user.name "films-bot"
+            git config user.email "films-bot@users.noreply.github.com"
+            git add pipeline/prompts/learned.md
+            git commit -qm "Learned playbook updated by the research agent" || exit 0
+            git push -q origin HEAD:main && echo "playbook published" && exit 0
+            cd - >/dev/null; sleep 5
+          done
+          echo "::warning::could not publish the playbook to main (it is still saved in the state)"
 
       - name: Save state
         if: always()

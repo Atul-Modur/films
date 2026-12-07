@@ -1,7 +1,7 @@
 """Builds the dashboard snapshot. Used by the local dashboard and by the Vercel sync."""
 import base64, json, time
 from pathlib import Path
-from . import db, config, strategy
+from . import db, config, strategy, learnings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -16,7 +16,7 @@ def _now():
 def build(with_thumbs=False):
     cfg, con = config.load(), db.connect()
     rows = lambda q, *a: [dict(r) for r in con.execute(q, a)]
-    items = rows("SELECT id,parent_id,stage,title,youtube_id,privacy,review_attempts,review_notes,"
+    items = rows("SELECT id,parent_id,lang,stage,title,youtube_id,privacy,review_attempts,review_notes,"
                  "created_at,updated_at,published_at FROM items ORDER BY updated_at DESC LIMIT 300")
     latest = {r["item_id"]: r for r in rows(
         "SELECT m.* FROM metrics m JOIN (SELECT item_id, MAX(checked_at) c FROM metrics GROUP BY item_id) x "
@@ -60,10 +60,22 @@ def build(with_thumbs=False):
         "backend": cfg.get("llm", {}).get("backend", "subscription"),
     }
     last_tick = rows("SELECT MAX(at) t FROM events")[0]["t"]
+    g = learnings.load()
+    playbook = {"version": g.get("version", 0), "updated_at": g.get("updated_at"), "sections": g.get("sections", {}),
+                "experiments": g.get("experiments", []), "history": (g.get("history") or [])[-6:],
+                "refs_studied": g.get("refs_studied"),
+                "every_days": (cfg.get("research") or {}).get("every_days", 3.5)}
+    lc = cfg.get("localize") or {}
+    languages = rows("SELECT i.lang, COUNT(*) videos, SUM(CASE WHEN i.youtube_id IS NOT NULL THEN 1 ELSE 0 END) posted, "
+                     "SUM(COALESCE((SELECT MAX(views) FROM metrics m WHERE m.item_id=i.id),0)) views "
+                     "FROM items i WHERE i.lang IS NOT NULL GROUP BY i.lang")
     snap = {
         "now": time.time(), "last_activity": last_tick, "needs": needs, "items": items,
         "stages": db.STAGES, "usage": usage,
         "strategy": strategy.load(cfg),
+        "playbook": playbook,
+        "languages": {"enabled": lc.get("languages", []) if lc.get("enabled") else [], "stats": languages,
+                      "uploads_per_day": lc.get("uploads_per_day", 0)},
         "trends": rows("SELECT title, channel, views, duration_s FROM trends ORDER BY views_per_hour DESC LIMIT 12"),
         "events": rows("SELECT e.at, e.agent, e.level, e.message, e.item_id, i.title FROM events e "
                        "LEFT JOIN items i ON i.id=e.item_id ORDER BY e.at DESC LIMIT 200"),

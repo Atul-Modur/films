@@ -1,6 +1,6 @@
 """Script writer: brief (or rewrite request) -> scene-by-scene script in the house style."""
 import json
-from .. import db, llm
+from .. import db, learnings, llm
 from ..jsonout import parse
 
 READY = True
@@ -25,6 +25,8 @@ def run_item(con, cfg, item):
     brief = json.loads(item["brief"])
     notes = item["review_notes"]
     rewrite = item["stage"] == "rewrite"
+    meta_langs = (cfg.get("localize") or {}).get("title_languages") or []
+    loc_shape = json.dumps({l: {"title": "...", "description": "..."} for l in meta_langs})
     prompt = f"""Brief:
 {json.dumps(brief, indent=2)}
 {"This is a REWRITE of a published video that underperformed. Diagnosis: " + notes if rewrite and notes else ""}
@@ -37,8 +39,15 @@ Reply with JSON only:
   "cover": {{"hook": "2-4 words", "accent": "the one word of the hook to highlight"}},
   "scenes": [{{"narration": "...", "on_screen": "...", "visual": "...", "seconds": 8,
               "tone": "one of: curious, excited, dramatic, calm, playful, matter-of-fact"}}],
-  "sources": ["where each key fact can be verified"]}}"""
-    script = parse(llm.ask(prompt, cfg, model_key="writer", system=SYSTEM, con=con, item_id=item["id"]))
+  "sources": ["where each key fact can be verified"],
+  "localizations": {loc_shape}}}
+"localizations": the title and description translated naturally (not word for word) into each language,
+same hashtags, for YouTube's translated titles."""
+    script = parse(llm.ask(prompt, cfg, model_key="writer", system=SYSTEM + learnings.block("writer", "covers"),
+                           con=con, item_id=item["id"]))
+    script["playbook_version"] = learnings.version()
+    script["localizations"] = {k: v for k, v in (script.get("localizations") or {}).items()
+                               if k in meta_langs and isinstance(v, dict) and v.get("title")}
     words = sum(len(s["narration"].split()) for s in script["scenes"])
     db.update_item(con, item["id"], stage="script", title=script["title"], script=script, review_notes=None)
     db.log(con, item["id"], "writer", f"script written ({len(script['scenes'])} scenes, {words} words)")

@@ -65,9 +65,14 @@ def run_item(con, cfg, item):
     con.commit()
     db.log(con, item["id"], "monitor", f"{c}h: {m['views']} views, {m['avg_view_pct'] or '?'}% avg viewed")
 
+    if c == max(checkpoints):
+        db.update_item(con, item["id"], stage="done")
+    if item["lang"]:  # dubbed version: its numbers feed the localizer's language weights and research, nothing else
+        return
     if c != cfg["monitor"]["judge_at_hours"]:
         return
-    peers = [r[0] for r in con.execute("SELECT views FROM metrics WHERE hours_since_publish=? AND item_id != ?", (c, item["id"]))]
+    peers = [r[0] for r in con.execute("SELECT m.views FROM metrics m JOIN items i ON i.id=m.item_id "
+                                       "WHERE m.hours_since_publish=? AND m.item_id != ? AND i.lang IS NULL", (c, item["id"]))]
     median = statistics.median(peers) if len(peers) >= 3 else cfg["monitor"]["baseline_views"]
     score = (m["views"] + 1) / (median + 1)
     brief = json.loads(item["brief"])
@@ -90,5 +95,3 @@ JSON only: {{"diagnosis": "...", "rewrite": true, "plan": "concrete changes for 
             nid = db.create_item(con, stage="rewrite", parent_id=item["id"], title=item["title"] + " (v2)",
                                  brief=brief, review_notes=d["diagnosis"] + " PLAN: " + d["plan"])
             db.log(con, nid, "monitor", f"rewrite queued for #{item['id']}")
-    if c == max(checkpoints):
-        db.update_item(con, item["id"], stage="done")

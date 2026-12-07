@@ -14,6 +14,32 @@ Stages: brief -> script -> producing -> review -> scheduled -> live -> done
 | reviewer | accuracy/policy/quality/originality gate | Claude |
 | publisher | uploads with AI disclosure, max N per day in set hours | YouTube OAuth |
 | monitor | views/retention at 24h/72h/7d, re-weights topics, queues rewrites | YouTube OAuth |
+| researcher | about twice a week: studies explainer Shorts/videos doing well now + our results, rewrites the learned playbook | YouTube Data API key, Claude |
+| localizer | dubbed versions (Spanish, Portuguese, Hindi, French) of published videos, same narrator voice | Claude, Chatterbox/Kokoro, Node |
+
+## The learning loop (runs by itself)
+
+1. **Research** (`pipeline/agents/researcher.py`, every 3.5 days): searches YouTube for explainer Shorts
+   and a few long explainers doing well right now, ranks them by how far they outperform their channel's
+   size, revisits the strongest channels it found before, and looks at their public thumbnails. It compares
+   that with our own videos' numbers, grouped by the playbook version each was made under.
+2. **Playbook** (`data/learned.json`, mirrored to `pipeline/prompts/learned.md`): four sections (topics,
+   hooks/scripts, visual direction, covers) plus 1-3 experiments. The scout, writer and 3D director read it
+   on every video, on top of the base style guide.
+3. **Next round** judges the experiments, keeps or changes rules, and searches with new queries it chose,
+   so it keeps finding more channels doing similar work. It can also add topic lanes.
+
+Only public metadata is used (YouTube API terms): no other channel's video is downloaded, clipped or reused,
+thumbnails are viewed in memory and never saved, and other channels' data is deleted after 30 days.
+
+## Languages
+
+- Every English upload carries translated titles and descriptions (es, pt, hi, fr, de, it, ja).
+- Twice a day the cloud makes ONE dubbed version of a recent published video: Claude translates narration,
+  headlines, 3D labels and the cover; the same cloned narrator speaks it (Chatterbox Multilingual, Kokoro
+  fallback); the finished 3D scene is re-timed and rendered. Posted on this channel with the video's language
+  set, so YouTube shows it to that language's viewers, max 2 a day, linking back to the English original.
+- Languages whose dubs get more views get more of the slots. Change the list in `config.yaml` (`localize`).
 
 ## One-time setup (Windows)
 

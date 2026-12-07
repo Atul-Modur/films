@@ -24,10 +24,22 @@ def _slot_open(con, cfg):
     if post_now:
         due = len(slots)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-    q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded%'"
+    q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded as%'"   # English originals only
     done = con.execute(f"SELECT COUNT(*) {q} AND at >= ?", (day_start,)).fetchone()[0]
     last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
     return done < due and (post_now or time.time() - last > 3600)
+
+def _dub_slot_open(con, cfg):
+    """Dubbed versions post as soon as they're ready, at most localize.uploads_per_day a day (own budget,
+    separate from the English slots), and not within 2 hours of each other."""
+    if cfg["publish"].get("paused"):
+        return False
+    lc = cfg.get("localize") or {}
+    day_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded dub%'"
+    done = con.execute(f"SELECT COUNT(*) {q} AND at >= ?", (day_start,)).fetchone()[0]
+    last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
+    return done < int(lc.get("uploads_per_day", 2)) and time.time() - last > 2 * 3600
 
 def _description(script):
     """Writer's 2-3 sentences + hashtags, always with #shorts so YouTube files it as a Short."""
@@ -37,7 +49,8 @@ def _description(script):
     return d[:4900]
 
 def run_item(con, cfg, item):
-    if not _slot_open(con, cfg):
+    lang = item["lang"] if "lang" in item.keys() else None
+    if not (_dub_slot_open(con, cfg) if lang else _slot_open(con, cfg)):
         return
     script = json.loads(item["script"])
     video = Path(item["video_path"] or "")
@@ -46,13 +59,22 @@ def run_item(con, cfg, item):
     from .. import sync
     sync.set_now("publisher", item["id"], "uploading to YouTube", step="upload")
     yt = build("youtube", "v3", credentials=auth.credentials(), cache_discovery=False)
+    desc = _description(script)
+    if lang and script.get("original_youtube_id"):
+        desc += f"\n\nEnglish: https://youtube.com/shorts/{script['original_youtube_id']}"
     body = {
-        "snippet": {"title": script["title"][:100], "description": _description(script),
-                    "tags": script.get("tags", [])[:15], "categoryId": "27"},  # Education
+        "snippet": {"title": script["title"][:100], "description": desc[:4900],
+                    "tags": script.get("tags", [])[:15], "categoryId": "27",  # Education
+                    # tells YouTube which audience this is for (dubbed versions go to that language's viewers)
+                    "defaultLanguage": lang or "en", "defaultAudioLanguage": lang or "en"},
         "status": {"privacyStatus": cfg["publish"]["privacy"], "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True},
     }
-    req = yt.videos().insert(part="snippet,status", body=body,
+    locs = {k: {"title": v["title"][:100], "description": _description(v)}
+            for k, v in (script.get("localizations") or {}).items() if v.get("title")}
+    if locs:  # translated title + description, shown to viewers whose YouTube is set to that language
+        body["localizations"] = locs
+    req = yt.videos().insert(part="snippet,status" + (",localizations" if locs else ""), body=body,
                              media_body=MediaFileUpload(str(video), chunksize=-1, resumable=True))
     resp = None
     while resp is None:
@@ -67,7 +89,8 @@ def run_item(con, cfg, item):
         pass
     db.update_item(con, item["id"], stage="live", youtube_id=resp["id"], published_at=time.time(),
                    privacy=actual, privacy_checked_at=time.time())
-    db.log(con, item["id"], "publisher", f"uploaded as {actual}: https://youtube.com/shorts/{resp['id']}",
+    what = f"uploaded dub ({lang})" if lang else "uploaded"
+    db.log(con, item["id"], "publisher", f"{what} as {actual}: https://youtube.com/shorts/{resp['id']}",
            level="info" if actual == wanted else "warn")
     _set_thumbnail(yt, con, item, resp["id"], video.parent / "cover.jpg")
     if actual != wanted:

@@ -44,6 +44,8 @@ button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;
   <h2 style="margin-top:16px">By agent</h2><table id="uagents"></table><p class="muted" style="font-size:12px">Cost is what these calls would cost on the paid API. On your plan they count against your plan's usage limits; your remaining allowance is in the Claude app under Settings → Usage.</p></section>
  <section><h2>Topic strategy <small>share of new videos per lane, adapts to performance</small></h2><table id="lanes"></table>
   <h2 style="margin-top:16px">Trending right now <small>what the scout saw last</small></h2><table id="trends"></table></section>
+<section><h2>What it's learning <small id="pbmeta"></small></h2><div id="pb" class="muted">The first research round hasn't run yet.</div>
+  <h2 style="margin-top:16px">Languages <small id="lgmeta"></small></h2><table id="langs"></table></section>
 </div>
 <section><h2>Activity</h2><div class="log" id="log"></div></section>
 </main>
@@ -70,7 +72,7 @@ function render(){
  $('board').innerHTML=S.stages.map(st=>{const its=S.items.filter(i=>i.stage===st);
   return `<div class="col"><h3>${LABEL[st]}<span>${its.length}</span></h3>${its.slice(0,25).map(i=>`<div class="card" onclick="openItem(${i.id})">
   ${i.has_thumb?`<img src="/media/${i.id}/thumb.png" loading="lazy">`:''}<div class="t">${esc(i.title||'Untitled')}</div>
-  <div class="s">#${i.id}${i.parent_id?` · rewrite of #${i.parent_id}`:''} · ${ago(i.updated_at)}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</div></div>`).join('')}</div>`}).join('');
+  <div class="s">#${i.id}${i.parent_id?(i.lang?` · ${esc(i.lang)} version of #${i.parent_id}`:` · rewrite of #${i.parent_id}`):''} · ${ago(i.updated_at)}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</div></div>`).join('')}</div>`}).join('');
  const maxv=Math.max(1,...live.map(i=>i.metrics?.views||0));
  $('perf').innerHTML='<tr><th>Video</th><th>Status</th><th class="n">Age</th><th class="n">Views</th><th></th><th class="n">Avg viewed</th><th class="n">Likes</th><th class="n">Subs</th></tr>'+
   (live.length?live.map(i=>{const m=i.metrics||{};return `<tr><td><a style="color:var(--ink)" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">${esc(i.title)}</a></td>
@@ -89,6 +91,16 @@ function render(){
  const lanes=[...S.strategy.lanes].sort((a,b)=>b.weight-a.weight);
  $('lanes').innerHTML=lanes.map(l=>`<tr><td>${esc(l.name)}${l.why?` <span class="pill" title="${esc(l.why)}">new</span>`:''}</td><td style="width:45%"><div class="hbar"><i style="width:${l.weight*100}%"></i></div></td><td class="n">${Math.round(l.weight*100)}%</td></tr>`).join('');
  $('trends').innerHTML='<tr><th>Title</th><th class="n">Views</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="muted">The scout hasn\'t run yet.</td></tr>');
+ const P=S.playbook,LG=S.languages,LN={es:"Spanish",pt:"Portuguese",hi:"Hindi",fr:"French",it:"Italian",de:"German",ja:"Japanese"};
+ if(P&&P.version){const T={scout:'Topics and angles',writer:'Hooks and scripts',director:'Visual direction',covers:'Covers'};
+  $('pbmeta').textContent=`playbook v${P.version} · updated ${ago(P.updated_at)} · re-studied every ${P.every_days} days`;
+  const h=P.history[P.history.length-1]||{};
+  $('pb').innerHTML=`<p style="color:var(--ink)">${esc(h.changelog||'')}</p>${h.verdicts?`<p>Last experiments: ${esc(h.verdicts)}</p>`:''}`+
+   (P.experiments.length?`<p style="color:var(--ink)"><b>Testing now:</b></p><ul>${P.experiments.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'')+
+   Object.entries(T).filter(([k])=>P.sections[k]).map(([k,t])=>`<details><summary style="color:var(--ink);cursor:pointer">${t}</summary><pre style="white-space:pre-wrap;font:inherit">${esc(P.sections[k])}</pre></details>`).join('')}
+ if(LG){$('lgmeta').textContent=LG.enabled.length?`dubbed versions, up to ${LG.uploads_per_day}/day`:'off';
+  $('langs').innerHTML='<tr><th>Language</th><th class="n">Made</th><th class="n">Posted</th><th class="n">Views</th></tr>'+LG.enabled.map(l=>{const r=LG.stats.find(x=>x.lang===l)||{};
+   return `<tr><td>${LN[l]||l}</td><td class="n">${fmt(r.videos||0)}</td><td class="n">${fmt(r.posted||0)}</td><td class="n">${fmt(r.views||0)}</td></tr>`}).join('')}
  $('log').innerHTML=S.events.map(e=>`<div class="${e.level}"><span class="muted">${new Date(e.at*1000).toLocaleString()} · ${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
 }
 function openItem(id){const i=S.items.find(x=>x.id===id);const m=i.metrics;

@@ -7,7 +7,7 @@ The agent gets only three custom tools (no shell, no file access):
 """
 import base64, json, re, shutil, subprocess, time
 from pathlib import Path
-from . import db
+from . import db, learnings
 
 ROOT = Path(__file__).resolve().parent.parent
 RENDER = ROOT / "render"
@@ -108,7 +108,7 @@ def cover_spec(script, report, props):
 def _img(path):
     return {"type": "image", "data": base64.b64encode(Path(path).read_bytes()).decode(), "mimeType": "image/jpeg"}
 
-def _run_agent(cfg, con, item_id, system, prompt, tools, model, max_turns, timeout):
+def _run_agent(cfg, con, item_id, system, prompt, tools, model, max_turns, timeout, agent="studio"):
     import anyio
     from claude_agent_sdk import (ClaudeAgentOptions, ClaudeSDKClient, ResultMessage, AssistantMessage, TextBlock,
                                   create_sdk_mcp_server)
@@ -137,11 +137,11 @@ def _run_agent(cfg, con, item_id, system, prompt, tools, model, max_turns, timeo
         res, text = anyio.run(go)
     except Exception as e:
         detail = f"{e} | stderr: {' / '.join(err_tail)[-1200:]}"
-        db.log_llm(con, item_id=item_id, agent="studio", backend="subscription-sdk", model=model, ok=0,
+        db.log_llm(con, item_id=item_id, agent=agent, backend="subscription-sdk", model=model, ok=0,
                    error=detail[:1500], duration_ms=int((time.time() - t0) * 1000))
         raise RuntimeError(detail) from e
     u = (res.usage if res else None) or {}
-    db.log_llm(con, item_id=item_id, agent="studio", backend="subscription-sdk", model=model, ok=int(bool(res) and not res.is_error),
+    db.log_llm(con, item_id=item_id, agent=agent, backend="subscription-sdk", model=model, ok=int(bool(res) and not res.is_error),
                input_tokens=u.get("input_tokens"), output_tokens=u.get("output_tokens"),
                cache_read_tokens=u.get("cache_read_input_tokens"), cost_usd=getattr(res, "total_cost_usd", None),
                duration_ms=int((time.time() - t0) * 1000))
@@ -208,7 +208,8 @@ Here is a finished example scene in our kit (a toilet tank), for style and techn
     system = (PROMPTS / "director.md").read_text(encoding="utf-8") + "\n\n# House style guide (follow it)\n" + \
         (PROMPTS / "style_guide.md").read_text(encoding="utf-8") + \
         "\n\n# QA rubric the independent reviewer uses on your mid-scene frames (score yourself the same way)\n" + \
-        (PROMPTS / "visual_check.md").read_text(encoding="utf-8").split("Call view_frames first.")[0]
+        (PROMPTS / "visual_check.md").read_text(encoding="utf-8").split("Call view_frames first.")[0] + \
+        learnings.block("director")
     st = cfg.get("studio", {})
     text = _with_retry(_run_agent, cfg, con, item["id"], system, prompt, [write_scene, render_stills],
                       cfg["models"].get("director", cfg["models"]["writer"]), st.get("max_turns", 40), st.get("timeout_s", 2400))

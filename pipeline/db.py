@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS trends (
   video_id TEXT PRIMARY KEY, title TEXT, channel TEXT, published_at TEXT,
   duration_s INTEGER, views INTEGER, views_per_hour REAL, fetched_at REAL
 );
+CREATE TABLE IF NOT EXISTS refs (             -- reference videos the researcher studied (other channels: 30-day limit)
+  video_id TEXT PRIMARY KEY, channel_id TEXT, title TEXT, channel TEXT, kind TEXT,
+  duration_s INTEGER, views INTEGER, subs INTEGER, published_at TEXT, fetched_at REAL
+);
 """
 
 def connect():
@@ -47,8 +51,12 @@ def connect():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
+    if "lang" not in cols:  # NULL = the original English video; "es", "pt"... = a dubbed version of parent_id
+        con.execute("ALTER TABLE items ADD COLUMN lang TEXT")
     # YouTube API policy III.E.4: other channels' data (search results) may be kept at most 30 days
     con.execute("DELETE FROM trends WHERE fetched_at < ?", (time.time() - 30 * 86400,))
+    con.execute("DELETE FROM refs WHERE fetched_at < ?", (time.time() - 30 * 86400,))
     con.commit()
     return con
 

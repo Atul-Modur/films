@@ -48,12 +48,33 @@ models:
   director: claude-sonnet-5-5  # builds the 3D scenes; claude-opus-5-5 gives better visuals but uses more of your plan
   reviewer: claude-sonnet-5-5
   scout: claude-haiku-5-5
+  researcher: claude-sonnet-5-5  # style research, twice a week (looks at reference thumbnails)
+  translator: claude-sonnet-5-5  # dubbed versions: one short call each
 scout:
   run_every_hours: 24
   min_brief_backlog: 3        # only scout when fewer briefs than this are waiting
   briefs_per_run: 3
   lookback_days: 14
   max_duration_s: 120
+research:                    # the learning loop (pipeline/agents/researcher.py, playbook in pipeline/prompts/learned.md)
+  enabled: true
+  every_days: 3.5            # rewrite the learned playbook about twice a week
+  max_searches: 4            # YouTube searches per round (100 quota units each)
+  lookback_days: 30
+  revisit_channels: 6        # re-check the latest uploads of the strongest channels found before (1-2 units each)
+  thumbnails: 14             # reference thumbnails Claude looks at per round (viewed in memory, never saved)
+  queries: ["how it works 3d animation", "how does it work shorts", "engineering explained 3d",
+            "what's inside shorts", "science explained animation", "how is it made shorts"]
+  long_form_query: "how it works animation explained"
+localize:                    # dubbed versions (pipeline/agents/localizer.py), made in the cloud's 'localize' runs
+  enabled: true
+  languages: [es, pt, hi, fr]   # all four work with both voice engines (checked 2026-12-07); better-performing ones get more slots
+  per_run: 1                 # dubbed videos made per localize run (2 runs a day)
+  uploads_per_day: 2         # separate from the 2 English uploads; ~3,200 quota units
+  max_backlog: 2             # don't make more while this many wait to upload
+  lookback_days: 21          # dub videos published in the last 3 weeks, best performers first
+  max_seconds: 175
+  title_languages: [es, pt, hi, fr, de, it, ja]   # translated titles/descriptions on every English video (no extra quota)
 publish:
   paused: false              # true = nothing uploads
   privacy: public            # Atul approved public uploads (2026-12-07); the publisher checks what YouTube actually set
