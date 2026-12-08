@@ -66,7 +66,7 @@ scout:
   max_duration_s: 120
 research:                    # the learning loop (pipeline/agents/researcher.py, playbook in pipeline/prompts/learned.md)
   enabled: true
-  every_days: 3.5            # rewrite the learned playbook about twice a week
+  every_days: 2              # rewrite the learned playbook every 2 days (was 3.5)
   max_searches: 4            # YouTube searches per round (100 quota units each)
   lookback_days: 30
   revisit_channels: 6        # re-check the latest uploads of the strongest channels found before (1-2 units each)
@@ -74,7 +74,7 @@ research:                    # the learning loop (pipeline/agents/researcher.py,
   queries: ["how it works 3d animation", "how does it work shorts", "engineering explained 3d",
             "what's inside shorts", "science explained animation", "how is it made shorts"]
   long_form_query: "how it works animation explained"
-  refresh_after: "2026-12-08T03:30:00Z"   # rewrite the playbook at the next research run even if one was written recently
+  refresh_after: "2026-12-08T20:30:00Z"   # rewrite the playbook at the next research run even if one was written recently
   # Atul's own picks: weigh these heavily. Summaries of public titles/covers only.
   owner_references: |
     Atul picked 24 outlier Shorts (10x to over 100x their channel's size) on 2026-12-07 as the direction to chase.
