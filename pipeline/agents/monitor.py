@@ -22,8 +22,8 @@ def _fetch(yt, yta, vid, since):
                                 filters=f"video=={vid}").execute()
         if r.get("rows"):
             m["avg_view_pct"], m["avg_view_seconds"], m["subs_gained"] = r["rows"][0]
-    except Exception:
-        pass
+    except Exception as e:  # surfaced in the log: a silent failure here left the learning loop blind
+        m["analytics_error"] = f"{type(e).__name__}: {str(e)[:160]}"
     return m
 
 def _retention(yta, vid, since, item):
@@ -103,6 +103,8 @@ def run_item(con, cfg, item):
     stayed = f", {100 * ret['engaged_views'] / m['views']:.0f}% stayed" if ret["engaged_views"] and m["views"] else ""
     drop = f", biggest drop in scene {ret['drop_scene'] + 1}" if ret["drop_scene"] is not None else ""
     db.log(con, item["id"], "monitor", f"{c}h: {m['views']} views, {m['avg_view_pct'] or '?'}% avg viewed{stayed}{drop}")
+    if m.get("analytics_error"):
+        db.log(con, item["id"], "monitor", "YouTube Analytics failed: " + m["analytics_error"], level="warn")
 
     if c == max(checkpoints):
         db.update_item(con, item["id"], stage="done")

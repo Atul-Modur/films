@@ -180,7 +180,7 @@ def make(con, cfg, orig, lang):
             c = lscript.get("cover") or {}
             props["cover"] = {**oc, "hook": c.get("hook") or oc["hook"], "accent": c.get("accent"), "scene": n,
                               "frame": scenes[n]["start"] + int(scenes[n]["frames"] * 0.6)}
-            total += props["cover"].get("hold", studio.COVER_HOLD)
+            total += studio.cover_hold(props)
         props["totalFrames"] = total
         secs = total / fps
         if secs > float((cfg.get("localize") or {}).get("max_seconds", 175)):

@@ -57,7 +57,11 @@ def _gather(con, cfg):
     r = cfg.get("research") or {}
     yt = youtube.client()
     g = learnings.load()
-    base = r.get("queries") or DEFAULT_QUERIES
+    base = list(r.get("queries") or DEFAULT_QUERIES)
+    try:  # also study the lanes we actually post in now (the base list predates the broader niche)
+        base += [q for l in strategy.load(cfg).get("lanes", []) for q in l.get("queries", [])[:1] if q not in base]
+    except Exception:
+        pass
     learned_q = [q for q in g.get("next_queries", []) if q not in base]
     # rotate through the base list and always try the queries last round asked for
     k = g.get("version", 0)
@@ -95,6 +99,14 @@ def _gather(con, cfg):
         v["outperf"] = v["views"] / max(s or 0, 1000)       # views relative to channel size: what travels beyond the fanbase
         v["engage"] = (v["likes"] + 3 * v["comments"]) / max(v["views"], 1)
         out.append(v)
+    # views vs the same channel's usual Short: same audience, so a big gap is the topic/title/hook, not the channel
+    by_ch = {}
+    for v in out:
+        if v["kind"] != "long":
+            by_ch.setdefault(v["channel_id"], []).append(v["views"])
+    for v in out:
+        vs = by_ch.get(v["channel_id"], [])
+        v["vs_usual"] = (v["views"] / max(statistics.median(vs), 1)) if len(vs) >= 5 and v["kind"] != "long" else None
     t = time.time()
     for v in out:
         con.execute("INSERT OR REPLACE INTO refs VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -131,8 +143,23 @@ def _own(con):
             "biggest_drop_line": (sc_scenes[rt["drop_scene"]]["narration"] if rt and rt["drop_scene"] is not None
                                   and rt["drop_scene"] < len(sc_scenes) else None),
             "title_pattern_story": sc.get("beats"),
+            "hook_style": (sc.get("hook") or {}).get("style"), "hook_judge_score": (sc.get("hook") or {}).get("stop"),
         })
     return rows
+
+
+def _hook_stats(own):
+    """Which hook styles keep viewers (stayed-to-watch, else views) vs our average. Plain arithmetic, no Claude."""
+    rows = [o for o in own if o["lang"] == "en" and o.get("hook_style")]
+    key = "stayed_pct" if sum(1 for o in rows if o.get("stayed_pct")) >= 4 else "views"
+    rows = [o for o in rows if o.get(key)]
+    if len(rows) < 4:
+        return {}
+    avg = statistics.mean(o[key] for o in rows) or 1
+    by = {}
+    for o in rows:
+        by.setdefault(o["hook_style"], []).append(o[key])
+    return {k: {"n": len(v), "x": round(statistics.mean(v) / avg, 2), "by": key} for k, v in by.items()}
 
 
 def _thumb_bytes(url):
@@ -151,7 +178,10 @@ def run(con, cfg):
     refs, queries = _gather(con, cfg)
     shorts = sorted([v for v in refs if v["kind"] != "long"], key=lambda v: -(v["outperf"] * 0.6 + v["per_day"] / 20000))
     longs = sorted([v for v in refs if v["kind"] == "long"], key=lambda v: -v["per_day"])
-    top = shorts[:28] + longs[:6]
+    # same-channel contrasts: each channel's biggest hit next to its weakest recent Short (what packaging changes)
+    flops = sorted([v for v in refs if v.get("vs_usual") is not None and v["vs_usual"] < 0.5], key=lambda v: v["vs_usual"])
+    hits = sorted([v for v in refs if (v.get("vs_usual") or 0) >= 3], key=lambda v: -v["vs_usual"])
+    top = shorts[:24] + [v for v in hits[:6] if v not in shorts[:24]] + flops[:6] + longs[:6]
     if len(top) < 5:
         db.log(con, None, "researcher", f"too few reference videos found ({len(refs)}); keeping playbook as is", level="warn")
         return
@@ -162,6 +192,7 @@ def run(con, cfg):
         if o["lang"] == "en" and o["views"] is not None:
             by_ver.setdefault(o["playbook"], []).append(o["views"])
     ver_summary = {f"v{k}": {"videos": len(v), "median_views": statistics.median(v)} for k, v in sorted(by_ver.items())}
+    hook_stats = _hook_stats(own)
     langs = {}
     for o in own:
         if o["lang"] != "en" and o["views"] is not None:
@@ -182,12 +213,14 @@ def run(con, cfg):
         return {"content": content or [{"type": "text", "text": "no thumbnails available"}]}
 
     def fmt(i, v):
+        usual = f", {v['vs_usual']:.1f}x the channel's usual Short" if v.get("vs_usual") is not None else ""
         return (f"ref {i} [{v['kind']}] {v['duration_s']}s | {v['views']:,} views, {v['per_day']:,.0f}/day, "
-                f"{v['outperf']:.1f}x channel subs, engagement {v['engage'] * 100:.1f}% | title: {v['title']} | "
+                f"{v['outperf']:.1f}x channel subs{usual}, engagement {v['engage'] * 100:.1f}% | title: {v['title']} | "
                 f"desc: {v['description'][:160]!r} | tags: {', '.join(v['tags'][:6])}")
     prompt = f"""Round {g.get('version', 0) + 1} of our style research. Searches this round: {queries}
 
-## Reference videos (other channels, public metadata, sorted by how far they outperform their channel size)
+## Reference videos (other channels, public metadata, sorted by how far they outperform their channel size;
+## "x the channel's usual Short" < 0.5 are that channel's FLOPS: compare them with its hits, same audience)
 {chr(10).join(fmt(i, v) for i, v in enumerate(top))}
 
 {"## Atul's own reference picks (the channel owner's chosen direction: weigh these above the search results)" + chr(10) + r["owner_references"] if r.get("owner_references") else ""}
@@ -196,6 +229,9 @@ def run(con, cfg):
 {json.dumps(own, ensure_ascii=False) if own else "none published yet"}
 Median views by playbook version: {json.dumps(ver_summary) if ver_summary else "not enough data"}
 Dubbed versions by language (views): {json.dumps(langs) if langs else "none yet"}
+
+## Hook styles on our channel (stayed-to-watch vs our average; computed from our numbers, n = videos)
+{json.dumps(hook_stats) if hook_stats else "not enough data yet"}
 
 ## Current playbook (v{g.get('version', 0)})
 {learnings.markdown(g) if g.get('version') else "none yet: write the first one"}
@@ -207,7 +243,9 @@ Then:
    Compare our top 3 and bottom 3 videos by views: first second, topic, title, length, twist, where viewers left
    (biggest_drop_line) and how many stayed (stayed_pct; ~70%+ is a good hook). Turn the differences into rules.
    Don't judge an idea by tiny numbers on a new channel: 200 views often just means too few people saw it.
-2. Rewrite the playbook: four sections (markdown bullets) for scout (topics/angles that travel), writer
+2. Rewrite the playbook: five sections (markdown bullets) for scout (topics/angles that travel), hooks (the
+   first two seconds ONLY: what the first spoken line, the first moving frame and the first on-screen words must
+   do; infer it from what the hits' titles and covers promise in their first words vs the flops'), writer
    (hooks in the first 2 s, structure, length, payoff, titles), director (visual direction for our 3D
    scenes: first frame, reveal, camera, pacing of visual changes), covers (hook wording and framing).
 3. Set 1-3 experiments for the next round (small, measurable, each one sentence).
@@ -218,14 +256,14 @@ Then:
 Reply with JSON only:
 {{"changelog": "one or two sentences: what changed and why",
   "experiment_verdicts": "...",
-  "sections": {{"scout": "- ...", "writer": "- ...", "director": "- ...", "covers": "- ..."}},
+  "sections": {{"scout": "- ...", "hooks": "- ...", "writer": "- ...", "director": "- ...", "covers": "- ..."}},
   "experiments": ["..."], "next_queries": ["..."],
   "new_lanes": [{{"name": "...", "queries": ["...", "..."], "reason": "..."}}]}}"""
     text = studio._with_retry(studio._run_agent, cfg, con, None, SYSTEM, prompt, [view_thumbnails],
                               cfg["models"].get("researcher", cfg["models"]["writer"]), 4, int(r.get("timeout_s", 900)),
                               agent="researcher")
     out = parse(text)
-    secs = {k: v for k, v in (out.get("sections") or {}).items() if k in ("scout", "writer", "director", "covers") and v}
+    secs = {k: v for k, v in (out.get("sections") or {}).items() if k in ("scout", "hooks", "writer", "director", "covers") and v}
     if len(secs) < 3:
         raise RuntimeError("research reply had no playbook sections")
     ver = g.get("version", 0) + 1
@@ -233,7 +271,8 @@ Reply with JSON only:
                                         "verdicts": out.get("experiment_verdicts", "")}]
     learnings.save({"version": ver, "sections": secs, "experiments": (out.get("experiments") or [])[:3],
                     "next_queries": [q for q in (out.get("next_queries") or []) if isinstance(q, str)][:4],
-                    "history": hist[-30:], "refs_studied": len(refs)})
+                    "history": hist[-30:], "refs_studied": len(refs),
+                    "hook_styles": {k: v["x"] for k, v in hook_stats.items() if v["n"] >= 3}})
     strat = strategy.load(cfg)
     for nl in (out.get("new_lanes") or [])[:2]:
         if nl.get("name") and nl.get("queries"):

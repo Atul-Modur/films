@@ -133,12 +133,13 @@ def _produce(con, cfg, item):
                        review_notes="Visual QA failed: " + "; ".join(f"scene {s['i']}: {s.get('problem', '')}" for s in bad))
         db.log(con, item["id"], "producer", "parked: visuals still don't match the narration", level="warn")
         return
-    # 4) designed cover: hero 3D frame (QA's pick) + the writer's hook, held for the first 0.4 s
-    #    (Shorts take their cover from the video; the API thumbnail is also tried at upload)
+    # 4) designed cover: hero 3D frame (QA's pick) + the writer's hook, over the first 0.4 s. It is an overlay:
+    #    the narration starts on frame 0 underneath it, so the hook is heard at once (a silent still made viewers
+    #    swipe). Shorts take their cover from the video; the API thumbnail is also tried at upload.
     try:
         cover = studio.cover_spec(script, report, props)
         props["cover"] = cover
-        total += cover["hold"]
+        total += studio.cover_hold(props)
         props["totalFrames"] = total
         props_path.write_text(json.dumps(props), encoding="utf-8")
         db.log(con, item["id"], "producer", f"cover: \"{cover['hook']}\" on scene {cover['scene']}")

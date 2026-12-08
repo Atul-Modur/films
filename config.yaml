@@ -71,10 +71,10 @@ research:                    # the learning loop (pipeline/agents/researcher.py,
   lookback_days: 30
   revisit_channels: 6        # re-check the latest uploads of the strongest channels found before (1-2 units each)
   thumbnails: 14             # reference thumbnails Claude looks at per round (viewed in memory, never saved)
-  queries: ["how it works 3d animation", "how does it work shorts", "engineering explained 3d",
-            "what's inside shorts", "science explained animation", "how is it made shorts"]
+  queries: ["why does shorts", "what happens if shorts", "science explained shorts", "how it works 3d animation",
+            "what's inside shorts", "vs comparison shorts", "engineering explained 3d", "space explained shorts"]
   long_form_query: "how it works animation explained"
-  refresh_after: "2026-12-08T20:30:00Z"   # rewrite the playbook at the next research run even if one was written recently
+  refresh_after: "2026-12-09T06:00:00Z"   # (hooks section added) rewrite the playbook at the next research run even if one was written recently
   # Atul's own picks: weigh these heavily. Summaries of public titles/covers only.
   owner_references: |
     Atul picked 24 outlier Shorts (10x to over 100x their channel's size) on 2026-12-07 as the direction to chase.
@@ -104,6 +104,9 @@ research:                    # the learning loop (pipeline/agents/researcher.py,
     - Picture tells the story on mute. Stats that matter: stayed-to-watch share (~70%+ is a good hook),
       average % viewed (a loop pushes it past 100%), and where the retention graph drops. Compare our top 3
       vs bottom 3. Posting more doesn't help, quality does. Keep one niche and one look, with our own touch.
+    Atul (2026-12-08): "we need some crazy hooks at the start". The first spoken line and first frame must stop
+    the scroll in about one second: a flat impossible-sounding claim, a giant number, a myth killed, or the moment
+    it goes wrong, already moving on screen. Sound crazy, never be false.
 localize:                    # dubbed versions (pipeline/agents/localizer.py), made in the cloud's 'localize' runs
   enabled: true
   languages: [es, pt, hi, fr]   # all four work with both voice engines (checked 2026-12-07); better-performing ones get more slots
@@ -113,6 +116,9 @@ localize:                    # dubbed versions (pipeline/agents/localizer.py), m
   lookback_days: 21          # dub videos published in the last 3 weeks, best performers first
   max_seconds: 175
   title_languages: [es, pt, hi, fr, de, it, ja]   # translated titles/descriptions on every English video (no extra quota)
+hooks:                       # hook tournament (pipeline/hooks.py): the first 2 s decide watch vs swipe
+  enabled: true
+  candidates: 8              # alternative openings per script, ranked by a "scrolling viewer" judge (2 Claude calls)
 publish:
   paused: false              # true = nothing uploads
   privacy: public            # Atul approved public uploads (2026-12-07); the publisher checks what YouTube actually set
@@ -123,4 +129,4 @@ monitor:
   rewrite_below: 0.5         # rewrite if views < half the channel median
 schedule:
   tick_minutes: 15            # how often the runner advances items
-  monitor_checkpoints_hours: [24, 72, 168]
+  monitor_checkpoints_hours: [2, 6, 24, 72, 168]   # 2h/6h: Shorts get their first test audience in hours (views only; Analytics lags ~1-2 days)

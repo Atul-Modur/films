@@ -143,12 +143,24 @@ const Body: React.FC<ExplainerProps> = ({scenes, captions, audio, music, totalFr
   </AbsoluteFill>
 );
 
-export const coverHold = (p: ExplainerProps) => (p.cover && p.cover.hook ? (p.cover.hold ?? 12) : 0);
+const coverShown = (p: ExplainerProps) => (p.cover && p.cover.hook ? (p.cover.hold ?? 12) : 0);
+// Frames the body is pushed back by. An overlay cover (the default since 2026-12-08) pushes nothing back:
+// the narration and scene 1 start on frame 0 underneath it, so the hook is heard from the first frame.
+export const coverHold = (p: ExplainerProps) => (p.cover && p.cover.overlay ? 0 : coverShown(p));
 
-// totalFrames includes the cover hold; scene/caption timings are relative to the end of the cover.
+// totalFrames includes any cover hold; scene/caption timings are relative to the end of the hold.
 export const Explainer: React.FC<ExplainerProps> = (p) => {
-  const hold = coverHold(p);
-  if (!hold) return <Body {...p} />;
+  const shown = coverShown(p);
+  if (!shown) return <Body {...p} />;
+  if (p.cover!.overlay) {
+    return (
+      <AbsoluteFill>
+        <Body {...p} />
+        <Sequence from={0} durationInFrames={shown}><CoverFrame video={p.video} scenes={p.scenes} cover={p.cover!} /></Sequence>
+      </AbsoluteFill>
+    );
+  }
+  const hold = shown;
   return (
     <AbsoluteFill>
       <Sequence from={0} durationInFrames={hold}><CoverFrame video={p.video} scenes={p.scenes} cover={p.cover!} /></Sequence>
