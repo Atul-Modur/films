@@ -27,6 +27,7 @@ voice:
     - {reference_wav: samples/voice_refs/will_ref.mp3, voice: am_michael}
     - {reference_wav: samples/voice_refs/jessa_ref.mp3, voice: af_heart}
   emotion: 1.0               # scales how much the per-line tone tags change delivery
+  temperature: 0.7           # Chatterbox sampling randomness (default 0.8); lower = steadier, smoother read
   fallback_kokoro: true
   voice: am_michael          # Kokoro fallback voice: af_heart, am_adam, bm_george, af_bella
   speed: 1.1
