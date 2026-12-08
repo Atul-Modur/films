@@ -5,15 +5,18 @@ from .. import llm
 from ..jsonout import parse
 from . import db as cdb, music, render, stock
 
-SYSTEM = """You make relatable meme Shorts for teens and gamers. Format: a caption bar on top sets up a situation
-everyone knows (gaming, school, siblings, parents, friends, the internet), and a short silly clip underneath is
-the punchline ("Me:", "My brain:", "The teacher when...", "POV:"). The joke must land in one read.
-Examples of the shape: 'Bro: "if you crash we playing Fortnite"\\nMe:', 'Mom logic be like:',
-'Minecraft when you ACTUALLY need coal..', 'Me at 3 AM after saying "one more game"'.
+SYSTEM = """You make niche, creative meme Shorts for teens and gamers. Format: a caption bar on top, a short silly
+clip underneath as the punchline. The best ones are SPECIFIC and a little unhinged: a tiny story or a weirdly exact
+situation that a certain group instantly recognises, not a generic "me when" joke.
+Good: 'The one kid in the group project who says "I'll do the title page"' / 'POV: the Roblox obby says
+"easy" and it's stage 47' / 'My dog when the delivery guy walks past the SAME house he's walked past 900 times' /
+'Speedrunners when the game has one frame of lag' / mini stories that change the caption mid-clip
+(setup -> twist: 'Bro said "trust me, I've done this before"' ... then 'He had not done this before').
+Bad: generic Minecraft/Fortnite "when you need X" jokes, anything you've seen a thousand times.
 Never use footage of real tragedies, wars, weapons tests, accidents with victims, or real people's suffering as
 the punchline, even if it's public domain; animals, objects, machines, slapstick and harmless fails only.
-Rules: the clip must actually fit the caption (pick from the list, judge by its description); no insults about
-real people, groups or bodies; no swearing beyond "bro"/"lowkey"-level slang; fine for 13+."""
+Rules: the clip must actually fit the caption (judge by its description); no insults about real people, groups or
+bodies; no swearing beyond "bro"/"lowkey"-level slang; fine for 13+."""
 
 def plan(con, cfg, item_id):
     mc = cfg.get("memes") or {}
@@ -29,7 +32,9 @@ def plan(con, cfg, item_id):
         return None
     told = [r["title"] for r in con.execute("SELECT title FROM items WHERE kind='meme' AND title IS NOT NULL ORDER BY id DESC LIMIT 60")]
     shown = [{"i": i, "clip": c["desc"], "seconds": c["duration"]} for i, c in enumerate(cands)]
-    prompt = f"""Channel style: {cfg.get("style_notes") or "-"}
+    angle = random.choice(mc.get("angles") or ["something oddly specific from school life"])
+    prompt = f"""Niche angle for this one: {angle}
+Channel style: {cfg.get("style_notes") or "-"}
 Memes already posted (don't repeat the joke): {json.dumps(told) if told else "none"}
 
 Free stock clips you can use (description from the stock site):
@@ -37,7 +42,8 @@ Free stock clips you can use (description from the stock site):
 
 Pick ONE clip and write the meme. Reply with JSON only:
 {{"pick": 0, "why": "one line",
-  "caption": "the top caption, max 14 words; use \\n for a line break before a 'Me:' style punch",
+  "caption": "the top caption, max 16 words; use \\n for a line break before a 'Me:' style punch",
+  "twist": {{"t": 4.0, "text": "optional second caption that replaces the first mid-clip (mini story), or empty"}},
   "start": 0.0, "seconds": 9,
   "punch_t": 2.5,
   "sound": "boom|record_stop|ding|pop|drum_hit|whoosh",
@@ -76,8 +82,13 @@ def make(con, cfg, item):
                "text": pop.get("text", ""), "picture": pic, "pos": "bottom"}] if (pop.get("emoji") or pop.get("text") or pic) else []
     mus = music.make(work / "music.wav", secs, seed=item["id"] * 31)
     out = work / "video.mp4"
+    top = p.get("caption")
+    tw = p.get("twist") or {}
+    if tw.get("text") and not str(tw["text"]).startswith("optional") and 1.0 < float(tw.get("t", 0)) < secs - 1:
+        top = [{"t": 0, "text": top}, {"t": float(tw["t"]), "text": tw["text"]}]
+        sounds.append({"t": float(tw["t"]), "name": "record_stop", "vol": 0.55})
     render.render(out, work, video=seg, start=0, length=secs, framing="fill", keep_source_audio=False,
-                  zooms=zooms, popups=popups, sounds=sounds, layout="meme", top_text=p.get("caption"),
+                  zooms=zooms, popups=popups, sounds=sounds, layout="meme", top_text=top,
                   music=mus, music_vol=0.55)
     seg.unlink(missing_ok=True); mus.unlink(missing_ok=True)
     return out

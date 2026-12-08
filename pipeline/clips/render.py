@@ -62,9 +62,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             words.append(("{\\c&H0045C8FF&}" if hot else "") + _esc(w.upper()) + ("{\\c&H00FFFFFF&}" if hot else ""))
         pop = "{\\pos(%d,%d)\\fscx72\\fscy72\\t(0,90,\\fscx108\\fscy108)\\t(90,150,\\fscx100\\fscy100)}" % (W // 2, cap_y)
         ev.append(f"Dialogue: 1,{_ass_time(c['t'])},{_ass_time(end)},Cap,,0,0,0,,{pop}{' '.join(words)}")
-    if top_text:  # meme caption bar: the setup, on screen the whole time (\N = line break)
-        ev.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(total)},Top,,0,0,0,,"
-                  + "\\N".join(_esc(x) for x in str(top_text).split("\n")))
+    if top_text:  # meme caption bar (\N = line break). A list [{t, text}] changes the caption over time.
+        steps = top_text if isinstance(top_text, list) else [{"t": 0, "text": top_text}]
+        steps = sorted([x for x in steps if x.get("text")], key=lambda x: float(x.get("t", 0)))
+        for k, x in enumerate(steps):
+            t0 = 0.0 if k == 0 else float(x["t"])
+            t1 = float(steps[k + 1]["t"]) if k + 1 < len(steps) else total
+            ev.append(f"Dialogue: 2,{_ass_time(t0)},{_ass_time(t1)},Top,,0,0,0,,"
+                      + ("" if k == 0 else "{\\fscx85\\fscy85\\t(0,100,\\fscx100\\fscy100)}")
+                      + "\\N".join(_esc(y) for y in str(x["text"]).split("\n")))
     if hook and not top_text:
         ev.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(min(3.2, total))},Hook,,0,0,0,,"
                   "{\\fscx80\\fscy80\\t(0,120,\\fscx100\\fscy100)}" + _esc(hook.upper()))

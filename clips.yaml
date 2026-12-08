@@ -78,6 +78,14 @@ backgrounds:
 
 # Relatable meme Shorts: Claude picks a funny clip from these stock searches and writes the caption bar.
 memes:
+  # One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
+  angles: ["group projects and the one kid who does nothing", "substitute teacher energy", "Roblox obby / tycoon lore",
+           "speedrunners and frame-perfect tricks", "Discord server mods and pings", "older sibling vs younger sibling",
+           "PE class and the fitness test", "school cafeteria mystery food", "the group chat at 2 AM",
+           "NPC behaviour in open-world games", "lag and ping excuses", "parents and the wifi password",
+           "pets that think they're the main character", "teachers who say 'this will be on the test'",
+           "gym bros and leg day", "the one friend who always says 'trust me'", "patch notes that nerfed your main",
+           "online multiplayer randoms", "late-night snack missions", "homework due at 11:59 PM"]
   queries: ["dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
             "silent film comedy", "crash test dummy", "rocket launch", "domino", "falling", "trampoline",
             "dancing", "penguin", "horse running", "bicycle trick"]
