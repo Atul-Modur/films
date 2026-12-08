@@ -56,6 +56,8 @@ continuous 3D world with a moving camera, like a Branch Education / Kurzgesagt-s
 - Something on screen changes every 1.5-3 seconds: a part moves, a Label appears, a stream starts, the camera turns.
 - Let the world carry the script: props, gauges, counters, signs and stylised People react to what the narrator says
   (a gauge climbing as the pressure rises, a Person pointing or stepping back when the twist lands).
+- Mute test: many people watch with the sound off, so each scene must SHOW its beat (the surprising open, the
+  problem, the twist, the reveal) without the narration. The first frame shows the most surprising thing.
 - Lighting: soft and readable. Never blow out the highlights; if a frame looks washed out, lower emissive/glow.
 - Keep our own look (Blueprint palette, our kit). Learn rules from other channels, never copy a look.
 
