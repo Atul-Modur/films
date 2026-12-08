@@ -83,9 +83,29 @@ def build(with_thumbs=False):
         "config": {"privacy": cfg["publish"]["privacy"], "uploads_per_day": cfg["limits"]["uploads_per_day"],
                    "niche": cfg["channel"]["niche"]},
     }
+    snap["channels"] = _channels(snap, cfg, with_thumbs)
     if with_thumbs:
         for it in items[:40]:
             p = ROOT / "output" / str(it["id"]) / "thumb_small.jpg"
             if p.exists():
                 it["thumb_b64"] = base64.b64encode(p.read_bytes()).decode()
     return snap
+
+def _channels(snap, cfg, with_thumbs):
+    """One summary per channel for the dashboard's Channels tab. Curious Minute's full data stays at the top level."""
+    items = snap["items"]
+    day = time.time() - 86400
+    cm = {"id": "curious", "name": (cfg.get("channel") or {}).get("name", "Curious Minute"), "handle": "@curious60sec",
+          "counts": {s: sum(1 for i in items if i["stage"] == s) for s in db.STAGES},
+          "posted_24h": sum(1 for i in items if (i.get("published_at") or 0) >= day),
+          "views_total": sum(((i.get("metrics") or {}).get("views") or 0) for i in items),
+          "needs": snap["needs"], "now": snap.get("now"),
+          "config": {"privacy": cfg["publish"]["privacy"], "uploads_per_day": cfg["limits"]["uploads_per_day"],
+                     "hours": cfg["publish"].get("hours"), "paused": cfg["publish"].get("paused")}}
+    out = [cm]
+    try:
+        from .clips import state as clips_state
+        out.append(clips_state.summary(with_thumbs))
+    except Exception as e:  # the second channel must never break Curious Minute's dashboard
+        out.append({"id": "clips", "name": "Clips", "error": f"{type(e).__name__}: {str(e)[:200]}"})
+    return out

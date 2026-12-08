@@ -4,7 +4,7 @@ import {authed, bearerOk} from './_lib/auth.js';
 import {cmd} from './_lib/store.js';
 
 export const config = {api: {bodyParser: false}};
-const KEEP = 12; // newest previews kept (free Redis has 256 MB)
+const KEEP = 16; // newest previews kept, both channels together (free Redis has 256 MB)
 
 async function readRaw(req) {
   const chunks = [];
@@ -14,7 +14,7 @@ async function readRaw(req) {
 
 export default async function handler(req, res) {
   const id = String(req.query?.id || new URL(req.url, 'http://x').searchParams.get('id') || '');
-  if (!/^\d+$/.test(id)) return res.status(400).json({error: 'id'});
+  if (!/^c?\d+$/.test(id)) return res.status(400).json({error: 'id'});  // c12 = clips channel video 12
   const key = `films:preview:${id}`;
 
   if (req.method === 'POST') {

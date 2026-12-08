@@ -17,6 +17,13 @@ Stages: brief -> script -> producing -> review -> scheduled -> live -> done
 | researcher | about twice a week: studies explainer Shorts/videos doing well now + our results, rewrites the learned playbook | YouTube Data API key, Claude |
 | localizer | dubbed versions (Spanish, Portuguese, Hindi, French) of published videos, same narrator voice | Claude, Chatterbox/Kokoro, Node |
 
+## Second channel: gaming clips + brainrot stories
+
+`pipeline/clips/` runs a separate channel from `clips.yaml`: narrated weird-story Shorts over gameplay, and
+meme-edited clips from footage the creator allows (allowlist with a permission record per source). Own
+database, own YouTube sign-in, own upload slots; the dashboard has a tab per channel. Setup and the footage
+rules: [SETUP-CLIPS-CHANNEL.md](SETUP-CLIPS-CHANNEL.md).
+
 ## The learning loop (runs by itself)
 
 1. **Research** (`pipeline/agents/researcher.py`, every 3.5 days): searches YouTube for explainer Shorts

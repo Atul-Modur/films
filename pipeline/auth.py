@@ -10,25 +10,32 @@ from . import config  # loads .env
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = ROOT / "token.json"
+CHANNEL_TOKENS = {"clips": ROOT / "token_clips.json"}   # other channels' sign-ins: python -m pipeline.auth clips
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload",
           "https://www.googleapis.com/auth/youtube.readonly",
           "https://www.googleapis.com/auth/yt-analytics.readonly"]
 
-def credentials(interactive=False):
-    creds = Credentials.from_authorized_user_file(str(TOKEN), SCOPES) if TOKEN.exists() else None
+def credentials(interactive=False, channel=None):
+    token = CHANNEL_TOKENS[channel] if channel else TOKEN
+    creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
-        TOKEN.write_text(creds.to_json())
+        token.write_text(creds.to_json())
     if not creds or not creds.valid:
         if not interactive:
-            raise RuntimeError("YouTube not signed in: run `python -m pipeline.auth` once")
+            raise RuntimeError("YouTube not signed in: run `python -m pipeline.auth"
+                               + (f" {channel}" if channel else "") + "` once")
         secret = ROOT / os.getenv("YOUTUBE_OAUTH_CLIENT_FILE", "client_secret.json")
         creds = InstalledAppFlow.from_client_secrets_file(str(secret), SCOPES).run_local_server(port=0)
-        TOKEN.write_text(creds.to_json())
+        token.write_text(creds.to_json())
     return creds
 
 if __name__ == "__main__":
+    import sys
     from googleapiclient.discovery import build
-    yt = build("youtube", "v3", credentials=credentials(interactive=True), cache_discovery=False)
+    channel = sys.argv[1] if len(sys.argv) > 1 else None   # e.g. "clips" for the second channel
+    if channel:
+        print(f"Signing in the '{channel}' channel: pick THAT channel's Google account / brand account.")
+    yt = build("youtube", "v3", credentials=credentials(interactive=True, channel=channel), cache_discovery=False)
     ch = yt.channels().list(part="snippet", mine=True).execute()["items"][0]
-    print("Signed in to channel:", ch["snippet"]["title"])
+    print("Signed in to channel:", ch["snippet"]["title"], "->", (CHANNEL_TOKENS[channel] if channel else TOKEN).name)

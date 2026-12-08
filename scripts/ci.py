@@ -15,6 +15,9 @@ def prepare():
         (ROOT / "token.json").write_text(tok, encoding="utf-8")
     else:
         print("::warning::YOUTUBE_TOKEN_JSON secret is empty, so uploads and stats are off")
+    tok2 = os.getenv("YOUTUBE_TOKEN_CLIPS_JSON", "").strip()
+    if tok2:  # the second (clips) channel's own YouTube sign-in
+        (ROOT / "token_clips.json").write_text(tok2, encoding="utf-8")
     if not os.getenv("CLAUDE_CODE_OAUTH_TOKEN"):
         print("::warning::CLAUDE_CODE_OAUTH_TOKEN secret is empty, so no new videos can be made")
 
@@ -76,6 +79,7 @@ def prune():
             sync.push()
         except Exception:
             pass
+    _prune_clips(out)
     if not (db.exists() and out.exists()):
         return
     con = sqlite3.connect(db)
@@ -86,12 +90,30 @@ def prune():
     finished = {str(i) for (i,) in con.execute("SELECT id FROM items WHERE stage IN ('live','done','failed')")}
     known = {str(i) for (i,) in con.execute("SELECT id FROM items")}
     for d in out.iterdir():
-        if not d.is_dir():
+        if not d.is_dir() or d.name == "clips":  # output/clips/ belongs to the second channel (_prune_clips)
             continue
         if d.name not in known:
             shutil.rmtree(d)
             continue
         if d.name in finished:
+            for f in d.iterdir():
+                if f.suffix in (".mp4", ".wav"):
+                    f.unlink()
+
+def _prune_clips(out):
+    """Clips channel: keep thumb + small files; drop the video once it's posted, failed or skipped."""
+    cdb, cout = ROOT / "data" / "clips.db", out / "clips"
+    shutil.rmtree(ROOT / "media", ignore_errors=True)  # downloaded source footage: fetched again when needed
+    if not (cdb.exists() and cout.exists()):
+        return
+    con = sqlite3.connect(cdb)
+    stage = dict(con.execute("SELECT CAST(id AS TEXT), stage FROM items"))
+    for d in cout.iterdir():
+        if not d.is_dir():
+            continue
+        if d.name not in stage:
+            shutil.rmtree(d)
+        elif stage[d.name] in ("live", "failed", "skipped"):
             for f in d.iterdir():
                 if f.suffix in (".mp4", ".wav"):
                     f.unlink()
@@ -104,10 +126,12 @@ def previews():
     if not (url and token and out.exists()):
         return
     sent = 0
-    for d in sorted(out.iterdir()):
+    clips = sorted((out / "clips").iterdir()) if (out / "clips").is_dir() else []
+    for d in sorted(out.iterdir()) + clips:
         video, mark, prev = d / "video.mp4", d / "preview_sent", d / "preview.mp4"
         if not video.exists() or mark.exists():
             continue
+        pid = ("c" if d.parent.name == "clips" else "") + d.name   # c12 = clips channel video 12
         try:
             for scale, crf in ((360, 32), (300, 36), (240, 40)):
                 subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vf", f"scale={scale}:-2",
@@ -115,7 +139,7 @@ def previews():
                                 "-movflags", "+faststart", str(prev)], check=True, timeout=600)
                 if prev.stat().st_size < 3_800_000:
                     break
-            req = urllib.request.Request(f"{url.rstrip('/')}/api/preview?id={d.name}", data=prev.read_bytes(), method="POST",
+            req = urllib.request.Request(f"{url.rstrip('/')}/api/preview?id={pid}", data=prev.read_bytes(), method="POST",
                                          headers={"Content-Type": "video/mp4", "Authorization": f"Bearer {token}"})
             with urllib.request.urlopen(req, timeout=120) as r:
                 if r.status == 200:
