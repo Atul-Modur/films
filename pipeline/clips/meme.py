@@ -1,0 +1,81 @@
+"""Relatable meme Shorts: a setup caption in a black bar on top ("Bro: 'if you crash we're playing Fortnite' / Me:"),
+a funny clip from free stock footage as the punchline, silly generated music, a sound effect and zoom on the beat."""
+import json, random
+from .. import llm
+from ..jsonout import parse
+from . import db as cdb, music, render, stock
+
+SYSTEM = """You make relatable meme Shorts for teens and gamers. Format: a caption bar on top sets up a situation
+everyone knows (gaming, school, siblings, parents, friends, the internet), and a short silly clip underneath is
+the punchline ("Me:", "My brain:", "The teacher when...", "POV:"). The joke must land in one read.
+Examples of the shape: 'Bro: "if you crash we playing Fortnite"\\nMe:', 'Mom logic be like:',
+'Minecraft when you ACTUALLY need coal..', 'Me at 3 AM after saying "one more game"'.
+Rules: the clip must actually fit the caption (pick from the list, judge by its description); no insults about
+real people, groups or bodies; no swearing beyond "bro"/"lowkey"-level slang; fine for 13+."""
+
+def plan(con, cfg, item_id):
+    mc = cfg.get("memes") or {}
+    queries = random.sample(mc.get("queries") or ["funny dog"], k=min(4, len(mc.get("queries") or [1])))
+    cands = []
+    for q in queries:
+        for c in stock.find(cfg, q, 10):
+            if 4 <= c["duration"] <= 60 and c.get("desc"):
+                cands.append(c)
+    random.shuffle(cands)
+    cands = cands[:30]
+    if not cands:
+        return None
+    told = [r["title"] for r in con.execute("SELECT title FROM items WHERE kind='meme' AND title IS NOT NULL ORDER BY id DESC LIMIT 60")]
+    shown = [{"i": i, "clip": c["desc"], "seconds": c["duration"]} for i, c in enumerate(cands)]
+    prompt = f"""Channel style: {cfg.get("style_notes") or "-"}
+Memes already posted (don't repeat the joke): {json.dumps(told) if told else "none"}
+
+Free stock clips you can use (description from the stock site):
+{json.dumps(shown, indent=1)}
+
+Pick ONE clip and write the meme. Reply with JSON only:
+{{"pick": 0, "why": "one line",
+  "caption": "the top caption, max 14 words; use \\n for a line break before a 'Me:' style punch",
+  "start": 0.0, "seconds": 9,
+  "punch_t": 2.5,
+  "sound": "boom|record_stop|ding|pop|drum_hit|whoosh",
+  "zoom": true,
+  "popup": {{"emoji": "😭", "text": "", "t": 3.0, "picture": "optional 2-3 words for a silly photo sticker, e.g. 'surprised cat'"}},
+  "title": "the channel-style title (casual, 😭🙏, #funny #viral + one topic tag)",
+  "description": "one short line + 3 hashtags",
+  "tags": ["..."]}}
+start/seconds = which part of the clip (6-12 seconds); punch_t = seconds from start where the funniest moment is."""
+    p = parse(llm.ask(prompt, cfg, model_key="clips_writer", system=SYSTEM, timeout=300))
+    c = cands[max(0, min(len(cands) - 1, int(p.get("pick", 0))))]
+    p["clip"] = {k: c.get(k) for k in ("id", "url", "duration", "author", "page", "provider", "license", "desc")}
+    return p
+
+def make(con, cfg, item):
+    p = json.loads(item["plan"])
+    work = cdb.OUT / str(item["id"])
+    work.mkdir(parents=True, exist_ok=True)
+    c = p["clip"]
+    secs = max(5.0, min(14.0, float(p.get("seconds", 9))))
+    start = max(0.0, min(float(p.get("start", 0)), c["duration"] - secs))
+    seg = work / "clip.mp4"
+    secs = stock.cut(c, secs, seg, start=start)
+    punch = max(0.5, min(secs - 0.5, float(p.get("punch_t", secs / 2))))
+    sounds = [{"t": punch, "name": p.get("sound") or "boom", "vol": 0.7}]
+    zooms = [{"t": punch, "dur": min(1.2, secs - punch), "scale": 1.25}] if p.get("zoom", True) else []
+    pop = p.get("popup") or {}
+    pic = None
+    if pop.get("picture") and not str(pop["picture"]).startswith("optional"):
+        pic, pc = stock.picture(str(pop["picture"])[:60], work)
+        if pc:
+            src = json.loads(item["source"] or "{}")
+            src.setdefault("stock", []).append(pc)
+            cdb.update(con, item["id"], source=src)
+    popups = [{"t": max(0.0, min(secs - 1, float(pop.get("t", punch)))), "dur": 1.6, "emoji": pop.get("emoji", ""),
+               "text": pop.get("text", ""), "picture": pic, "pos": "bottom"}] if (pop.get("emoji") or pop.get("text") or pic) else []
+    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31)
+    out = work / "video.mp4"
+    render.render(out, work, video=seg, start=0, length=secs, framing="fill", keep_source_audio=False,
+                  zooms=zooms, popups=popups, sounds=sounds, layout="meme", top_text=p.get("caption"),
+                  music=mus, music_vol=0.55)
+    seg.unlink(missing_ok=True); mus.unlink(missing_ok=True)
+    return out

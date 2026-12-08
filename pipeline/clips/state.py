@@ -33,6 +33,12 @@ def summary(with_thumbs=False):
         needs.append({"text": wrong["message"]})
     for sid, pr in bad.items():
         needs.append({"text": f"Clip source '{sid}' isn't used: {'; '.join(pr)}"})
+    from . import stock
+    if not ok and not stock.available(cfg) and not sources.for_story(cfg):
+        needs.append({"text": "No background footage, so no stories are made. Add a free Pexels API key as the "
+                              "PEXELS_API_KEY secret (see SETUP-CLIPS-CHANNEL.md), or share your own gameplay."})
+    if (cfg.get("publish") or {}).get("paused"):
+        needs.append({"text": "Uploads for this channel are paused (clips.yaml publish.paused)."})
     if not ok:
         needs.append({"text": "No clip sources yet, so the channel makes story videos only. Add allowed footage "
                               "(your own gameplay or a creator's clipping program) to clips.yaml."})

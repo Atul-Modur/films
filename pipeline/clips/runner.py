@@ -29,10 +29,34 @@ def make_one(con, cfg):
     ok, bad = sources.allowed(cfg)
     for sid, pr in bad.items():
         cdb.log(con, None, "allowlist", f"source '{sid}' not used: {'; '.join(pr)}", "warn")
-    mix = cfg.get("mix") or {"story": 1}
-    kind = "clip" if ok and random.random() < float(mix.get("clip", 0)) / max(1e-9, sum(map(float, mix.values()))) else "story"
+    from . import stock
+    mix = {k: float(v) for k, v in (cfg.get("mix") or {"story": 1}).items()}
+    if not ok:
+        mix.pop("clip", None)              # clips need allowlisted footage
+    if not stock.available(cfg):
+        mix.pop("meme", None)              # memes need stock footage
+    if not mix or sum(mix.values()) <= 0:
+        mix = {"story": 1}
+    kind = random.choices(list(mix), weights=list(mix.values()))[0]
+    if os.getenv("FILMS_CLIPS_KIND") in ("meme", "story", "clip"):  # manual runs: make this kind
+        kind = os.environ["FILMS_CLIPS_KIND"]
     item_id = cdb.create(con, kind, stage="planned")
     try:
+        if kind == "meme":
+            from . import meme
+            set_now("picking a clip and writing the meme", item_id)
+            p = meme.plan(con, cfg, item_id)
+            if not p:
+                cdb.update(con, item_id, stage="skipped", notes="no stock clips found")
+                return
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering",
+                       source={"source_id": "stock", "role": "clip", "stock": [{k: p["clip"].get(k) for k in
+                               ("id", "author", "page", "provider", "license")}],
+                               "permission": {"type": "stock_license", "proof": p["clip"].get("license")}})
+            cdb.log(con, item_id, "writer", f"meme: {p.get('caption', '')[:120]!r} over {p['clip'].get('desc', '')[:60]!r}")
+            set_now("editing the meme (caption bar, music, punchline)", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            return _finish(con, item_id, meme.make(con, cfg, item))
         if kind == "clip":
             from . import editor
             set_now("finding a funny moment in allowed footage", item_id)
@@ -52,6 +76,10 @@ def make_one(con, cfg):
                 con.commit()
                 return _finish(con, item_id, out)
         from . import story
+        if not (sources.for_story(cfg) or stock.available(cfg)):
+            cdb.update(con, item_id, stage="skipped", notes="no background footage")
+            cdb.log(con, item_id, "maker", "no story made: no background footage yet (add PEXELS_API_KEY or our own gameplay)", "warn")
+            return
         set_now("writing a story", item_id)
         s = story.write(con, cfg, item_id)
         cdb.update(con, item_id, title=s.get("title"), plan=s, stage="rendering")
@@ -69,7 +97,7 @@ def make_one(con, cfg):
 def _finish(con, item_id, out):
     from .moments import duration
     d, w, h, a = duration(out)
-    if not (8 <= d <= 180 and (w, h) == (1080, 1920) and a):
+    if not (4 <= d <= 180 and (w, h) == (1080, 1920) and a):
         cdb.update(con, item_id, stage="failed")
         cdb.log(con, item_id, "check", f"render looks wrong ({d:.0f}s, {w}x{h}, audio={a})", "error")
         return
@@ -100,7 +128,11 @@ def _description(item):
             d += "\n\n" + note
         if p.get("kind") == "true" and p.get("sources"):
             d += "\n\nSources: " + " | ".join(str(x) for x in p["sources"][:4])
-    if src.get("credit") and perm.get("type") != "own":
+    if src.get("stock"):  # free stock footage: credit the creators anyway
+        names = ", ".join(sorted({f"{c['author']} ({c['provider']})" for c in src["stock"] if c.get("author")}))[:400]
+        if names:
+            d += f"\n\nBackground footage: {names}"
+    elif src.get("credit") and perm.get("type") != "own":
         what = "Clip" if src.get("role") == "clip" else "Gameplay"
         how = {"clipping_program": "via their clipping program", "written": "with permission"}.get(perm.get("type"), "")
         d += f"\n\n{what}: {src['credit']} ({how})".replace(" ()", "")
@@ -198,6 +230,9 @@ def main(mode="light"):
     cfg = cconfig.load()
     con = cdb.connect()
     con.execute("UPDATE items SET stage='failed' WHERE stage IN ('planned','rendering')")  # cut off last time
+    # Atul (2026-12-08): stories over the generated background must never be posted
+    con.execute("UPDATE items SET stage='skipped', notes='generated background: not posted' "
+                "WHERE stage='ready' AND kind='story' AND (source IS NULL OR source='null')")
     con.commit()
     steps = [("publisher", publish), ("monitor", monitor)]
     if mode == "make":

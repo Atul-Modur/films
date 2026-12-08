@@ -9,7 +9,7 @@ channel:
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
 # Clips need at least one source below; until then every video is a story.
-mix: {story: 0.5, clip: 0.5}
+mix: {meme: 0.5, story: 0.3, clip: 0.2}   # meme = caption bar + funny stock clip (Atul's reference format)
 # Atul's reference Shorts (2026-12-08; public titles only): "That one zombie in Minecraft", "Bro's got some
 # explaining to do 😭🙏", "Leave bro alone 😭🙏", "Bro is NOT the hero 😭 🙏". Read by the writer and editor.
 style_notes: |
@@ -64,8 +64,26 @@ sources: []
 #    drive_folder: "https://drive.google.com/drive/folders/YYYYYYYY"
 #    files: ["https://example.com/direct-link.mp4"]
 
+# Stock backgrounds for stories and meme clips (until our own gameplay exists). Fetched at run time through
+# official APIs, never scraped; creators and licenses are credited in the description.
+#   Wikimedia Commons (no key needed)  only CC0 / public domain / CC BY files are used (no share-alike, NC or ND).
+#                    Lots of public-domain NASA launches, crash tests, old slapstick films, animals.
+#   Pixabay License  https://pixabay.com/service/license-summary/  free use in videos.   secret: PIXABAY_API_KEY (optional)
+#   Pexels License   https://www.pexels.com/license/  free use in videos.               secret: PEXELS_API_KEY (optional)
+backgrounds:
+  providers: [commons, pixabay, pexels]
+  queries: ["parkour", "skateboarding", "freerunning", "roller coaster", "rocket launch", "domino", "rube goldberg machine",
+            "snowboarding", "mountain bike", "drone flight", "time lapse city", "train cab ride"]
+  cut_seconds: [4, 8]           # each clip shows this long before the next cut
+
+# Relatable meme Shorts: Claude picks a funny clip from these stock searches and writes the caption bar.
+memes:
+  queries: ["dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
+            "silent film comedy", "crash test", "rocket launch failure", "explosion test", "falling", "trampoline",
+            "dancing", "penguin", "horse running", "bicycle trick"]
+
 # Background gameplay for stories: any source with use_for_story: true (default true for 'own').
-# With none, stories use a generated looping visual, so the channel can start before any footage exists.
+# With none of these and no stock key, no stories are made (Atul: never use the generated background).
 
 models:
   clips_writer: claude-sonnet-5-5
