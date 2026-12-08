@@ -26,11 +26,12 @@ def write(con, cfg, item_id):
     lane = random.choice(sc.get("lanes") or ["weird true internet stories"])
     lo, hi = sc.get("words", [140, 190])
     prompt = f"""Write one story Short. Lane: {lane}
+Channel style (follow it, especially for the title): {cfg.get("style_notes") or "-"}
 Length: {lo}-{hi} words of narration.
 Stories already told (never repeat one, or the same incident): {json.dumps(told) if told else "none yet"}
 
 Reply with JSON only:
-{{"title": "under 60 chars, the hook as a title, no clickbait the story doesn't pay off",
+{{"title": "under 60 chars in the channel style, no clickbait the story doesn't pay off",
   "kind": "true | legend | fiction",
   "hook": "2-6 words shown big at the top for the first 3 seconds",
   "lines": ["sentence 1 (the hook)", "sentence 2", "..."],

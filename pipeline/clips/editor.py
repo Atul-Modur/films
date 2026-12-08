@@ -45,7 +45,8 @@ def plan(con, cfg, item_id):
     shown = [{"i": i, "start": c["start"], "end": c["end"], "loudness_spike_db": c["score"],
               "transcript": " ".join(f"[{w['t']:.1f}] {w['word']}" for w in c["transcript"]) or "(no speech)"}
              for i, c in enumerate(cands)]
-    prompt = f"""Creator: {src.get('creator')}  (credit: {src.get('credit') or 'our own footage'})
+    prompt = f"""Channel style (follow it, especially for the title): {cfg.get("style_notes") or "-"}
+Creator: {src.get('creator')}  (credit: {src.get('credit') or 'our own footage'})
 Creator's rules: {perm.get('rules') or 'none beyond credit'}
 Finished clip length: {lo}-{hi} seconds. Times in a transcript are seconds from the candidate's start.
 
