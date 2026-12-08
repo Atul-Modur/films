@@ -108,6 +108,26 @@ def _description(item):
         d += "\n\n#shorts"
     return d[:4900]
 
+def _right_channel(con, cfg, yt):
+    """Refuse to upload unless the clips sign-in is this channel (never Curious Minute's)."""
+    me = yt.channels().list(part="snippet", mine=True).execute()["items"][0]
+    want = (cfg.get("channel") or {}).get("youtube_channel_id")
+    main_id = None
+    if (ROOT / "token.json").exists():
+        from googleapiclient.discovery import build
+        from .. import auth
+        try:
+            main = build("youtube", "v3", credentials=auth.credentials(), cache_discovery=False)
+            main_id = main.channels().list(part="id", mine=True).execute()["items"][0]["id"]
+        except Exception:
+            main_id = None
+    ok = me["id"] != main_id and (me["id"] == want if want else
+                                   me["snippet"]["title"].strip().lower() == str((cfg.get("channel") or {}).get("name", "")).strip().lower())
+    if not ok:
+        cdb.log(con, None, "publisher", f"NOT uploading: the clips sign-in is the channel '{me['snippet']['title']}', "
+                "not this one. Sign in again with python -m pipeline.auth clips and pick the right channel.", "error")
+    return ok
+
 def publish(con, cfg):
     ready = cdb.items_in(con, "ready")
     if not ready or not TOKEN.exists() or not _slot_open(con, cfg):
@@ -125,6 +145,8 @@ def publish(con, cfg):
     pub = cfg.get("publish") or {}
     p = json.loads(item["plan"] or "{}")
     yt = build("youtube", "v3", credentials=auth.credentials(channel="clips"), cache_discovery=False)
+    if not _right_channel(con, cfg, yt):
+        return
     body = {"snippet": {"title": (item["title"] or "wait for it")[:100], "description": _description(item),
                         "tags": (p.get("tags") or [])[:15], "categoryId": str(pub.get("category_id", "20")),
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},

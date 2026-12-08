@@ -27,6 +27,10 @@ def summary(with_thumbs=False):
     if not (ROOT / "token_clips.json").exists():
         needs.append({"text": "The clips channel isn't signed in to YouTube yet, so finished videos wait. "
                               "See SETUP-CLIPS-CHANNEL.md (sign in, then add the YOUTUBE_TOKEN_CLIPS_JSON secret)."})
+    wrong = con.execute("SELECT message FROM events WHERE agent='publisher' AND message LIKE 'NOT uploading%' "
+                        "AND at > COALESCE((SELECT MAX(published_at) FROM items), 0) ORDER BY at DESC LIMIT 1").fetchone()
+    if wrong:
+        needs.append({"text": wrong["message"]})
     for sid, pr in bad.items():
         needs.append({"text": f"Clip source '{sid}' isn't used: {'; '.join(pr)}"})
     if not ok:

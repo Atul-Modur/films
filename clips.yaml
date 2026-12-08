@@ -4,6 +4,7 @@ channel:
   id: clips
   name: "Lag Spike Lore"
   handle: "@lagSpikeLore"         # shown on the dashboard only; fix if the real handle differs
+  youtube_channel_id: ""          # optional: the UC... id; uploads refuse any other channel (else the name must match)
 
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
