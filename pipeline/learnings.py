@@ -1,6 +1,7 @@
 """The channel's learned playbook: what the researcher found works, re-written every few days.
 
-data/learned.json  {"version": n, "updated_at": t, "sections": {"scout": md, "writer": md, "director": md, "covers": md},
+data/learned.json  {"version": n, "updated_at": t, "sections": {"scout": md, "hooks": md, "writer": md, "director": md, "covers": md},
+                    "hook_styles": {style: x vs our average stayed-to-watch}, (computed from our numbers, not by Claude)
                     "experiments": [...], "next_queries": [...], "history": [{"version", "at", "changelog"}]}
 Every brief and script records the version it was made with, so the next research round can compare
 how videos made under each version performed (that is what makes the loop iterative).
@@ -44,11 +45,14 @@ def markdown(g):
     out = [f"# Curious Minute: learned playbook v{g['version']} ({when})", "",
            "Written automatically by the research agent from public metadata of well-performing explainer",
            "videos and from our own videos' results. No other channel's footage is used or stored.", ""]
-    titles = {"scout": "Topics and angles", "writer": "Hooks, scripts and pacing", "director": "Visual direction",
-              "covers": "Covers"}
+    titles = {"scout": "Topics and angles", "hooks": "The first two seconds", "writer": "Hooks, scripts and pacing",
+              "director": "Visual direction", "covers": "Covers"}
     for k, t in titles.items():
         if (g.get("sections") or {}).get(k):
             out += [f"## {t}", "", g["sections"][k].strip(), ""]
+    if g.get("hook_styles"):
+        out += ["## Hook styles on our channel (x = stayed-to-watch vs our average)", ""] + [
+            f"- {k}: {v:.2f}x" for k, v in sorted(g["hook_styles"].items(), key=lambda kv: -kv[1])] + [""]
     if g.get("experiments"):
         out += ["## Experiments this round", ""] + [f"- {e}" for e in g["experiments"]] + [""]
     if g.get("history"):

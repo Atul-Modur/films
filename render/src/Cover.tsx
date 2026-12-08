@@ -5,7 +5,7 @@ import {AbsoluteFill, Sequence, continueRender, delayRender, staticFile} from 'r
 import {VIDEOS} from './videos';
 import {theme} from './theme';
 
-export type CoverSpec = {frame: number; hook: string; accent?: string | null; hold?: number};
+export type CoverSpec = {frame: number; hook: string; accent?: string | null; hold?: number; overlay?: boolean};
 
 let fontsReady: Promise<void> | null = null;
 const loadFonts = () => {

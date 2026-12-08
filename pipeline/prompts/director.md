@@ -31,8 +31,10 @@ continuous 3D world with a moving camera, like a Branch Education / Kurzgesagt-s
 - Camera: build shots with `frameShot(center, width, yaw, pitch, fill)` and move between them with
   `const cam = camTrack(scenes, f, firstShot, [[i, a, b, shot], ...]); <Stage3D pos={cam.pos} look={cam.look}>`.
   frameShot does the framing maths for the tall 9:16 frame (whose horizontal view is only ~18 degrees wide),
-  so the subject fills the middle band. Do not hand-place camera positions. Wide establishing shot first,
-  push in to the parts, wide payoff shot at the end.
+  so the subject fills the middle band. Do not hand-place camera positions. Scene 1 opens CLOSE on the hook's
+  subject and is already moving on frame 0 (cracking, spinning, falling, a fast push-in or whip-turn): the viewer
+  decides to stay in about one second, so no slow wide establishing shot and no still opening frame. Pull out to
+  show context in scene 2, push in to the parts, wide payoff shot at the end.
 - Cutaways: a THREE.Plane in `clip` props of kit materials (renderer clipping is enabled).
 - Units: about 1 unit = 40 cm; floor at y = 0.
 

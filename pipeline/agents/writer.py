@@ -1,6 +1,6 @@
 """Script writer: brief (or rewrite request) -> scene-by-scene script in the house style."""
 import json
-from .. import db, learnings, llm
+from .. import db, hooks, learnings, llm
 from ..jsonout import parse
 
 READY = True
@@ -10,6 +10,8 @@ House style:
   If a sentence doesn't move the story forward, cut it. No filler, no "let's take a look". Vertical 9:16.
 - Tell it as a STORY, not a lecture (stories beat pure explanations by 10-100x on Shorts). Six beats:
   1. Open on the most surprising thing (the object, the number, the moment), in the first second. No intro.
+     The first sentence is 4-10 words and sounds a little crazy but is true ("Ice doesn't burst your pipes.").
+     Never open with "Have you ever", "Did you know", "Ever wondered", "Let's", "Today" or a quiz question.
   2. Who or what is at stake, in one sentence.
   3. The problem: someone doubts it, laughs at it, or a rule makes it look impossible.
   4. The twist nobody sees coming.
@@ -71,6 +73,7 @@ same hashtags, for YouTube's translated titles."""
     script = parse(llm.ask(prompt, cfg, model_key="writer", system=SYSTEM + learnings.block("writer", "covers"),
                            con=con, item_id=item["id"], web=timely))
     script["playbook_version"] = learnings.version()
+    script = hooks.tournament(con, cfg, item, script)  # several openings, judged by a "scrolling viewer"; best wins
     script["localizations"] = {k: v for k, v in (script.get("localizations") or {}).items()
                                if k in meta_langs and isinstance(v, dict) and v.get("title")}
     words = sum(len(s["narration"].split()) for s in script["scenes"])
