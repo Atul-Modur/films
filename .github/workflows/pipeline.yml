@@ -38,6 +38,10 @@ on:
         description: "clips mode only: make this kind (meme, story or clip); empty = the usual mix"
         type: string
         default: ""
+      clips_post:
+        description: "clips mode only: post this ready video number now (e.g. 5), even while uploads are paused; makes nothing"
+        type: string
+        default: ""
       post_now:
         description: "Post approved/scheduled videos right away instead of waiting for the 3 PM / 7 PM slots (still max 2 a day)"
         type: boolean
@@ -72,6 +76,7 @@ jobs:
       FILMS_APPROVE: ${{ inputs.approve }}
       FILMS_POST_NOW: ${{ inputs.post_now && '1' || '' }}
       FILMS_CLIPS_KIND: ${{ inputs.clips_kind }}
+      FILMS_CLIPS_POST: ${{ inputs.clips_post }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4

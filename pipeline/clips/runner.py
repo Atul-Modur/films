@@ -160,10 +160,25 @@ def _right_channel(con, cfg, yt):
                 "not this one. Sign in again with python -m pipeline.auth clips and pick the right channel.", "error")
     return ok
 
+def _forced():
+    """FILMS_CLIPS_POST=<id> (workflow input clips_post): Atul approved this one video, so it posts now even
+    while uploads are paused. Only that item; nothing else is posted on that run."""
+    v = (os.getenv("FILMS_CLIPS_POST") or "").strip().lower().lstrip("c#")
+    return int(v) if v.isdigit() else None
+
 def publish(con, cfg):
-    ready = cdb.items_in(con, "ready")
-    if not ready or not TOKEN.exists() or not _slot_open(con, cfg):
-        return
+    forced = _forced()
+    if forced is not None:
+        ready = [r for r in cdb.items_in(con, "ready") if r["id"] == forced]
+        if not ready:
+            cdb.log(con, forced, "publisher", f"asked to post #{forced} but it is not ready to post", "warn")
+            return
+        if not TOKEN.exists():
+            return
+    else:
+        ready = cdb.items_in(con, "ready")
+        if not ready or not TOKEN.exists() or not _slot_open(con, cfg):
+            return
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
     from .. import auth
@@ -235,7 +250,7 @@ def main(mode="light"):
                 "WHERE stage='ready' AND kind='story' AND (source IS NULL OR source='null')")
     con.commit()
     steps = [("publisher", publish), ("monitor", monitor)]
-    if mode == "make":
+    if mode == "make" and _forced() is None:
         backlog = len(cdb.items_in(con, "ready"))
         n = max(0, min(int(cfg.get("per_run", 1)), int(cfg.get("max_backlog", 4)) - backlog))
         steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
