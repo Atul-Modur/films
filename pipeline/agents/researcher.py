@@ -117,6 +117,7 @@ def _own(con):
             "SELECT * FROM metrics WHERE item_id=? ORDER BY checked_at", (it["id"],))}
         last = ms[max(ms)] if ms else None
         sc_scenes = sc.get("scenes") or []
+        rt = con.execute("SELECT * FROM retention WHERE item_id=? ORDER BY checked_at DESC LIMIT 1", (it["id"],)).fetchone()
         rows.append({
             "id": it["id"], "lang": it["lang"] or "en", "title": it["title"], "lane": br.get("lane"),
             "playbook": sc.get("playbook_version", br.get("playbook_version", 0)),
@@ -126,6 +127,10 @@ def _own(con):
             "views": last and last["views"], "avg_viewed_pct": last and last["avg_view_pct"],
             "avg_view_s": last and last["avg_view_seconds"], "likes": last and last["likes"],
             "views_72h": (ms.get(72) or {}).get("views"),
+            "stayed_pct": (round(100 * rt["engaged_views"] / rt["views"]) if rt and rt["engaged_views"] and rt["views"] else None),
+            "biggest_drop_line": (sc_scenes[rt["drop_scene"]]["narration"] if rt and rt["drop_scene"] is not None
+                                  and rt["drop_scene"] < len(sc_scenes) else None),
+            "title_pattern_story": sc.get("beats"),
         })
     return rows
 
@@ -199,6 +204,9 @@ Call view_thumbnails once to see the top references' thumbnails (covers: framing
 
 Then:
 1. Judge last round's experiments with our numbers (say "too early" when under ~4 videos per version).
+   Compare our top 3 and bottom 3 videos by views: first second, topic, title, length, twist, where viewers left
+   (biggest_drop_line) and how many stayed (stayed_pct; ~70%+ is a good hook). Turn the differences into rules.
+   Don't judge an idea by tiny numbers on a new channel: 200 views often just means too few people saw it.
 2. Rewrite the playbook: four sections (markdown bullets) for scout (topics/angles that travel), writer
    (hooks in the first 2 s, structure, length, payoff, titles), director (visual direction for our 3D
    scenes: first frame, reveal, camera, pacing of visual changes), covers (hook wording and framing).

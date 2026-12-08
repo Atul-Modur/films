@@ -19,7 +19,7 @@ channel:
 style:
   name: animated-explainer
   aspect: "1080x1920"
-  target_seconds: [55, 75]   # ~200 words a minute, so 180-240 words
+  target_seconds: [40, 60]   # ~200 words a minute, so 140-200 words (story-first lesson, 2026-12-08)
 voice:
   engine: chatterbox         # cloned narrator voices (Atul's own clips); falls back to Kokoro if it fails
   reference_wav: samples/voice_refs/will_ref.mp3
@@ -66,7 +66,7 @@ scout:
   max_duration_s: 120
 research:                    # the learning loop (pipeline/agents/researcher.py, playbook in pipeline/prompts/learned.md)
   enabled: true
-  every_days: 3.5            # rewrite the learned playbook about twice a week
+  every_days: 2              # rewrite the learned playbook every 2 days (was 3.5)
   max_searches: 4            # YouTube searches per round (100 quota units each)
   lookback_days: 30
   revisit_channels: 6        # re-check the latest uploads of the strongest channels found before (1-2 units each)
@@ -74,7 +74,7 @@ research:                    # the learning loop (pipeline/agents/researcher.py,
   queries: ["how it works 3d animation", "how does it work shorts", "engineering explained 3d",
             "what's inside shorts", "science explained animation", "how is it made shorts"]
   long_form_query: "how it works animation explained"
-  refresh_after: "2026-12-07T23:30:00Z"   # rewrite the playbook at the next research run even if one was written recently
+  refresh_after: "2026-12-08T20:30:00Z"   # rewrite the playbook at the next research run even if one was written recently
   # Atul's own picks: weigh these heavily. Summaries of public titles/covers only.
   owner_references: |
     Atul picked 24 outlier Shorts (10x to over 100x their channel's size) on 2026-12-07 as the direction to chase.
@@ -91,6 +91,19 @@ research:                    # the learning loop (pipeline/agents/researcher.py,
       animated ones did 20x-100x (ZIP x100?, CON?, BEES IN ZERO GRAVITY, WHAT HAPPENS AT HALF-TIME?, 68%).
     - Small channels (13K-80K subscribers) hit 20x-100x, so the format and topic travel, not channel size.
     - Titles are the question itself, in plain words, naming the exact thing.
+    Lessons Atul shared on 2026-12-08 (a study of ~800 Shorts on 17 channels, story-driven animation):
+    - The idea beats the animation: on the same channels, pure "how it works" videos got ~200K views and story
+      videos 10-36M. Story shape: most surprising thing in the first second, who/what is at stake, a problem or
+      doubt, a twist, the answer at the end as the reward, last line loops into the first. 35-60 s; cut any
+      sentence that doesn't move the story; don't bolt a lesson onto a story.
+    - Topics the viewer has seen, used or lived; hidden reasons behind everyday things; loopholes; ordinary
+      things that caused something huge. Famous already-told stories flop. Timing pegs (a holiday, a launch,
+      this week's news) multiply a good topic, best posted a few days before the moment.
+    - Titles open a gap ("The jar that warned an empire"), not name a topic ("The science of slot machines").
+      Recipes: "Why...", "The X that Y", "What if...", "In this world, one rule...", then vs now vs future.
+    - Picture tells the story on mute. Stats that matter: stayed-to-watch share (~70%+ is a good hook),
+      average % viewed (a loop pushes it past 100%), and where the retention graph drops. Compare our top 3
+      vs bottom 3. Posting more doesn't help, quality does. Keep one niche and one look, with our own touch.
 localize:                    # dubbed versions (pipeline/agents/localizer.py), made in the cloud's 'localize' runs
   enabled: true
   languages: [es, pt, hi, fr]   # all four work with both voice engines (checked 2026-12-07); better-performing ones get more slots
