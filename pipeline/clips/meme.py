@@ -10,6 +10,8 @@ everyone knows (gaming, school, siblings, parents, friends, the internet), and a
 the punchline ("Me:", "My brain:", "The teacher when...", "POV:"). The joke must land in one read.
 Examples of the shape: 'Bro: "if you crash we playing Fortnite"\\nMe:', 'Mom logic be like:',
 'Minecraft when you ACTUALLY need coal..', 'Me at 3 AM after saying "one more game"'.
+Never use footage of real tragedies, wars, weapons tests, accidents with victims, or real people's suffering as
+the punchline, even if it's public domain; animals, objects, machines, slapstick and harmless fails only.
 Rules: the clip must actually fit the caption (pick from the list, judge by its description); no insults about
 real people, groups or bodies; no swearing beyond "bro"/"lowkey"-level slang; fine for 13+."""
 

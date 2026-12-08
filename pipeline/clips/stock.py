@@ -185,6 +185,12 @@ def picture(query, workdir, rng=random):
         lic = re.sub(r"<[^>]+>", "", (meta.get("LicenseShortName") or {}).get("value", "")).strip()
         if not OK_LICENSES.match(lic) or not ii.get("thumburl"):
             continue
+        # Commons search is loose: the file's own title/description must name what we asked for
+        about = (pg.get("title", "") + " " + re.sub(r"<[^>]+>", "", (meta.get("ImageDescription") or {}).get("value", ""))).lower()
+        words = [w for w in re.findall(r"[a-z]+", query.lower()) if len(w) > 2]
+        nouns = words[-1:] or words
+        if not all(w in about for w in nouns):
+            continue
         p = Path(workdir) / f"pic_{pg.get('pageid')}.jpg"
         try:
             req = urllib.request.Request(ii["thumburl"], headers={"User-Agent": UA})

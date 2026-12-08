@@ -79,7 +79,7 @@ backgrounds:
 # Relatable meme Shorts: Claude picks a funny clip from these stock searches and writes the caption bar.
 memes:
   queries: ["dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
-            "silent film comedy", "crash test", "rocket launch failure", "explosion test", "falling", "trampoline",
+            "silent film comedy", "crash test dummy", "rocket launch", "domino", "falling", "trampoline",
             "dancing", "penguin", "horse running", "bicycle trick"]
 
 # Background gameplay for stories: any source with use_for_story: true (default true for 'own').
