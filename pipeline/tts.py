@@ -167,7 +167,7 @@ def _safe_level(a):
         return a
     return np.clip(np.round(a.astype(np.float64) * gain), -32767, 32767).astype(np.int16)
 
-def _trim(a, sr, pad_s=0.04):
+def _trim(a, sr, pad_s=0.04, lead_s=None):
     """Cut the silence/breath the voice model leaves at both ends of a line (it varies line to line, which made
     the gaps uneven and the read choppy). Keeps a short pad so consonants aren't clipped."""
     if not len(a):
@@ -182,7 +182,8 @@ def _trim(a, sr, pad_s=0.04):
     if not len(on):
         return a
     pad = int(pad_s * sr)
-    return a[max(0, on[0] * win - pad): min(len(a), (on[-1] + 1) * win + pad)]
+    lead = pad if lead_s is None else int(lead_s * sr)
+    return a[max(0, on[0] * win - lead): min(len(a), (on[-1] + 1) * win + pad)]
 
 def _fade(a, sr, s=0.02):
     """Short fade in/out so lines join without clicks."""
@@ -205,7 +206,7 @@ def concat(wavs, out_path, gap_s=0.15):
             a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
             if w.getframerate() != sr:  # different engines: crude resample
                 a = np.interp(np.linspace(0, len(a), int(len(a) * sr / w.getframerate())), np.arange(len(a)), a).astype(np.int16)
-        lines.append(_trim(a, sr))
+        lines.append(_trim(a, sr, lead_s=0.01 if not lines else None))  # the hook starts on frame 0
     levels = [float(np.sqrt(np.mean(a.astype(np.float64) ** 2))) for a in lines if len(a)]
     ref = float(np.median(levels)) if levels else 0
     chunks, spans, t = [], [], 0.0
