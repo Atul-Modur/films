@@ -42,7 +42,7 @@ studio:
   timeout_s: 2400
   qa_fix_rounds: 3         # QA runs on stills, so fix rounds are cheap; one full render at the end
 limits:
-  uploads_per_day: 6          # raised 2026-12-08 at Atul's ask while he validates changes (was 2); uploads have their own 100/day limit
+  uploads_per_day: 3          # Atul 2026-12-08: 2-3 a day (was 6 while validating)
   max_review_attempts: 3
   max_produce_per_run: 1      # videos built per run (each takes 10-30 min)
 llm:
@@ -58,7 +58,7 @@ models:
   researcher: claude-sonnet-5-5  # style research, twice a week (looks at reference thumbnails)
   translator: claude-sonnet-5-5  # dubbed versions: one short call each
 scout:
-  run_every_hours: 4          # was 24; lowered 2026-12-08 while posting ~6/day
+  run_every_hours: 12
   min_brief_backlog: 3        # only scout when fewer briefs than this are waiting
   briefs_per_run: 3
   lookback_days: 14
@@ -116,7 +116,7 @@ localize:                    # dubbed versions (pipeline/agents/localizer.py), m
 publish:
   paused: false              # true = nothing uploads
   privacy: public            # Atul approved public uploads (2026-12-07); the publisher checks what YouTube actually set
-  hours: [7, 9, 11, 13, 15, 17, 19]   # upload slot start times (local); a late run still posts that day, one video per slot (first uploads_per_day are used)
+  hours: [9, 13, 17]         # upload slot start times (local); a late run still posts that day, one video per slot
 monitor:
   judge_at_hours: 72         # checkpoint used to score a video and decide on a rewrite
   baseline_views: 500        # assumed median until we have 3+ videos to compare

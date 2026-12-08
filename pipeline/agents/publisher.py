@@ -27,7 +27,7 @@ def _slot_open(con, cfg):
     q = "FROM events WHERE agent='publisher' AND message LIKE 'uploaded as%'"   # English originals only
     done = con.execute(f"SELECT COUNT(*) {q} AND at >= ?", (day_start,)).fetchone()[0]
     last = con.execute(f"SELECT MAX(at) {q}").fetchone()[0] or 0
-    return done < due and (post_now or time.time() - last > 3600)
+    return done < due and time.time() - last > (600 if post_now else 3600)  # post_now still posts one at a time
 
 def _dub_slot_open(con, cfg):
     """Dubbed versions post as soon as they're ready, at most localize.uploads_per_day a day (own budget,
