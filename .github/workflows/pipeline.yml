@@ -100,6 +100,9 @@ jobs:
       - name: Prepare
         run: python scripts/ci.py prepare
 
+      - name: ffmpeg (video previews, clips channel)
+        run: command -v ffmpeg >/dev/null || { sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq ffmpeg >/dev/null; } || true
+
       - name: Cache Chatterbox voice model
         if: env.MODE != 'light' && env.MODE != 'clips' && env.VOICE_ENGINE == 'chatterbox'
         uses: actions/cache@v4
@@ -118,9 +121,7 @@ jobs:
       - name: Clips channel tools (emoji font, speech-to-text)
         if: env.MODE == 'clips'
         run: |
-          sudo apt-get update -qq >/dev/null || true
-          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji >/dev/null || true
-          ffmpeg -version | head -1
+          sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null || true
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
 
       - name: Cache clips models (voice, speech-to-text)
