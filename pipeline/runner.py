@@ -26,6 +26,7 @@ AGENTS = [                    # quick jobs first so a long render never delays p
     ("writer", "rewrite"),
     ("producer", "script"),   # slow (10-30 min per video): capped per run
     ("reviewer", "review"),
+    ("publisher", "scheduled"),  # again, so a video that just passed review posts in the same run if its slot is open
     ("researcher", None),     # every few days: study top explainers + our results, rewrite the learned playbook
     ("localizer", None),      # dubbed versions of published videos (cloud 'localize' runs)
 ]
