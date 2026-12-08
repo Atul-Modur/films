@@ -118,7 +118,9 @@ jobs:
       - name: Clips channel tools (emoji font, speech-to-text)
         if: env.MODE == 'clips'
         run: |
-          sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null || true
+          sudo apt-get update -qq >/dev/null || true
+          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji >/dev/null || true
+          ffmpeg -version | head -1
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
 
       - name: Cache clips models (voice, speech-to-text)
@@ -177,6 +179,13 @@ jobs:
               cerr = ccon.execute("SELECT COUNT(*) FROM events WHERE at>? AND level='error'", (time.time() - 4 * 3600,)).fetchone()[0]
               if cerr:
                   print(f"::warning::clips channel: {cerr} error(s) this run; details are on the dashboard")
+                  import re  # file:line + exception type only (public log)
+                  for (msg,) in ccon.execute("SELECT message FROM events WHERE at>? AND level='error' ORDER BY at DESC LIMIT 3", (time.time() - 4 * 3600,)):
+                      locs = re.findall(r'File "([^"]+)", line (\d+)', msg or "")
+                      last = (msg or "").strip().splitlines()[-1] if msg else ""
+                      kind = re.match(r"[A-Za-z_.]+(Error|Exception|Exit|Interrupt)\b", last)
+                      where = " <- ".join(f"{p.rsplit('/', 1)[-1]}:{n}" for p, n in locs[-3:][::-1] if "/pipeline/" in p)
+                      print(f"clips error at {where or 'unknown'}: {kind.group(0) if kind else 'non-traceback error'}")
           except Exception as e:
               print(f"clips channel summary unavailable ({type(e).__name__})")
           since = time.time() - 4 * 3600
