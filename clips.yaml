@@ -4,6 +4,7 @@ channel:
   id: clips
   name: "Lag Spike Lore"
   handle: "@lagSpikeLore"         # shown on the dashboard only; fix if the real handle differs
+  youtube_channel_id: ""          # optional: the UC... id; uploads refuse any other channel (else the name must match)
 
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
@@ -20,7 +21,7 @@ per_run: 1                      # videos made per cloud 'clips' run (3 runs a da
 max_backlog: 4                  # stop making more while this many wait to upload
 
 publish:
-  paused: false                 # true = nothing uploads. Uploads also wait until YOUTUBE_TOKEN_CLIPS_JSON is set.
+  paused: true                  # PAUSED 2026-12-08 by Atul until he approves a re-rendered sample with real background footage. Uploads also wait until YOUTUBE_TOKEN_CLIPS_JSON is set.
   privacy: public
   hours: [11, 15, 19]           # upload slot start times (local, same time zone as Curious Minute)
   uploads_per_day: 3

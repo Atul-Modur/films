@@ -13,3 +13,4 @@ python-multipart>=0.0.9
 claude-agent-sdk>=0.2
 anyio>=4
 numpy
+pillow>=10          # clips channel: meme pop-ups

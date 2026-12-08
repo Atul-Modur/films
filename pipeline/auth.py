@@ -38,4 +38,11 @@ if __name__ == "__main__":
         print(f"Signing in the '{channel}' channel: pick THAT channel's Google account / brand account.")
     yt = build("youtube", "v3", credentials=credentials(interactive=True, channel=channel), cache_discovery=False)
     ch = yt.channels().list(part="snippet", mine=True).execute()["items"][0]
+    if channel and TOKEN.exists():  # never let a second channel's sign-in point at the main channel
+        main = build("youtube", "v3", credentials=credentials(), cache_discovery=False)
+        main_id = main.channels().list(part="id", mine=True).execute()["items"][0]["id"]
+        if ch["id"] == main_id:
+            CHANNEL_TOKENS[channel].unlink(missing_ok=True)
+            sys.exit(f"That sign-in picked {ch['snippet']['title']} (the main channel), so it was NOT saved. "
+                     f"Run it again and pick the {channel} channel on the 'Choose an account or brand account' screen.")
     print("Signed in to channel:", ch["snippet"]["title"], "->", (CHANNEL_TOKENS[channel] if channel else TOKEN).name)
