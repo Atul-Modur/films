@@ -2,8 +2,8 @@
 # Kept in its own file so Curious Minute's config.yaml is never touched by this channel.
 channel:
   id: clips
-  name: "Brainrot Clips"        # placeholder: change to the channel's real name once it exists
-  handle: ""                    # e.g. "@yourhandle", shown on the dashboard only
+  name: "Lag Spike Lore"
+  handle: "@lagSpikeLore"         # shown on the dashboard only; fix if the real handle differs
 
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
