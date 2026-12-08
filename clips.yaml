@@ -1,0 +1,72 @@
+# Second channel: gaming clips + "brainrot" story Shorts (pipeline/clips/).
+# Kept in its own file so Curious Minute's config.yaml is never touched by this channel.
+channel:
+  id: clips
+  name: "Lag Spike Lore"
+  handle: "@lagSpikeLore"         # shown on the dashboard only; fix if the real handle differs
+  youtube_channel_id: ""          # optional: the UC... id; uploads refuse any other channel (else the name must match)
+
+# What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
+# allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
+# Clips need at least one source below; until then every video is a story.
+mix: {story: 0.5, clip: 0.5}
+# Atul's reference Shorts (2026-12-08; public titles only): "That one zombie in Minecraft", "Bro's got some
+# explaining to do 😭🙏", "Leave bro alone 😭🙏", "Bro is NOT the hero 😭 🙏". Read by the writer and editor.
+style_notes: |
+  Titles: 3-7 casual words reacting to the moment like a friend would, often starting with "Bro" or "That one ...",
+  ending with 😭🙏 or 😭 (one emoji pair max), plus #viral #funny (and the game tag, e.g. #roblox #minecraft).
+  They name the funny situation, never explain it. Relatable "that one guy / that one mob" energy beats lore dumps.
+  The clip itself is short (10-30 s), the payoff lands fast, and the meme edit is light: one hook, 1-3 reactions.
+per_run: 1                      # videos made per cloud 'clips' run (3 runs a day)
+max_backlog: 4                  # stop making more while this many wait to upload
+
+publish:
+  paused: false                 # true = nothing uploads. Uploads also wait until YOUTUBE_TOKEN_CLIPS_JSON is set.
+  privacy: public
+  hours: [11, 15, 19]           # upload slot start times (local, same time zone as Curious Minute)
+  uploads_per_day: 3
+  category_id: "20"             # Gaming
+
+story:
+  # Topic lanes for brainrot stories. Writer picks one, never repeats a story it already told.
+  lanes:
+    - "real internet mysteries and strange true incidents (told accurately)"
+    - "Roblox myths, lore and hacker legends (say clearly when something is a legend)"
+    - "gaming urban legends and weird glitches that really happened"
+    - "unhinged but harmless fictional stories (labelled as a story)"
+  words: [140, 190]             # ~45-60 seconds at the narrator's pace
+  voice: {engine: kokoro, voice: am_puck, speed: 1.18}   # its own voice, not Curious Minute's narrators
+
+clip:
+  length_s: [10, 35]            # length of the finished clip Short
+  candidates: 6                 # loud/hype moments the finder hands to Claude per source video
+  max_source_minutes: 240       # skip longer source files
+  transcribe: true              # faster-whisper (CPU) on candidate moments, so Claude knows what's said
+
+# ALLOWLIST. Only footage listed here is ever used. Every creator needs a permission record:
+#   permission.type: own (our own recordings) | clipping_program (creator's public clipping program/rules)
+#                    | written (creator said yes in writing)
+#   permission.proof: link to the program page / rules / message (kept for your records)
+#   permission.rules: anything the creator requires (credit format, max length, banned topics...)
+# Footage comes ONLY from files the creator (or you) put up for clippers: a public Google Drive folder
+# (needs Drive API enabled on the Google Cloud project) or direct file links. Never YouTube/Twitch rips.
+sources: []
+#  - id: own
+#    creator: "Our gameplay"
+#    credit: ""
+#    permission: {type: own, proof: "recorded by Atul", granted: "2026-12-08"}
+#    drive_folder: "https://drive.google.com/drive/folders/XXXXXXXX"
+#  - id: somecreator
+#    creator: "Some Creator"
+#    credit: "@somecreator"          # shown on screen and in the description
+#    permission: {type: clipping_program, proof: "https://...program page...", granted: "2026-12-08",
+#                 rules: "credit @somecreator in the description; max 60s"}
+#    drive_folder: "https://drive.google.com/drive/folders/YYYYYYYY"
+#    files: ["https://example.com/direct-link.mp4"]
+
+# Background gameplay for stories: any source with use_for_story: true (default true for 'own').
+# With none, stories use a generated looping visual, so the channel can start before any footage exists.
+
+models:
+  clips_writer: claude-sonnet-5-5
+  clips_editor: claude-sonnet-5-5
