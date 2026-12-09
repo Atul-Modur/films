@@ -17,6 +17,10 @@ memory everyone had, e.g. 'POV: It's 2016, you're playing Temple Run and your si
 turn"' / 'POV: it's 2012 and the whole family is waiting for the one computer to finish loading'. Soft, warm,
 bittersweet; the clip just has to feel like that memory (kids playing, old screens, rain on a window, a bus ride).
 Title like 'Those were the days 😭💗'. Pick mood "nostalgic" for these, "silly" for jokes.
+Third format, "aesthetic" (another of Atul's references): full-screen footage, no bars, ONE short line in
+sentence case in the middle ("Chinese students are my inspiration" style, but never about real identifiable kids
+or any ethnic group; use the clip's vibe: "4 AM library arc", "he locked in after one bad grade",
+"discipline > motivation"). Slow, moody, slowed-phonk music. Pick mood "aesthetic" for these.
 Bad: generic Minecraft/Fortnite "when you need X" jokes, anything you've seen a thousand times.
 Never use footage of real tragedies, wars, weapons tests, accidents with victims, or real people's suffering as
 the punchline, even if it's public domain; animals, objects, machines, slapstick and harmless fails only.
@@ -46,7 +50,7 @@ Free stock clips you can use (description from the stock site):
 {json.dumps(shown, indent=1)}
 
 Pick ONE clip and write the meme. Reply with JSON only:
-{{"pick": 0, "why": "one line", "mood": "silly | nostalgic",
+{{"pick": 0, "why": "one line", "mood": "silly | nostalgic | aesthetic",
   "send_to": {{"who": "who a viewer sends this to", "they_type": "what they'd type, e.g. 'bro this is you'"}},
   "caption": "the top caption, max 16 words; use \\n for a line break before a 'Me:' style punch",
   "twist": {{"t": 4.0, "text": "optional second caption that replaces the first mid-clip (mini story), or empty"}},
@@ -72,7 +76,7 @@ def make(con, cfg, item):
     secs = max(5.0, min(14.0, float(p.get("seconds", 9))))
     start = max(0.0, min(float(p.get("start", 0)), c["duration"] - secs))
     seg = work / "clip.mp4"
-    secs = stock.cut(c, secs, seg, start=start)
+    secs = stock.cut(c, secs, seg, start=start, size=(1080, 1920) if p.get("mood") == "aesthetic" else (1080, 1210))
     punch = max(0.5, min(secs - 0.5, float(p.get("punch_t", secs / 2))))
     sounds = [{"t": punch, "name": p.get("sound") or "boom", "vol": 0.7}]
     zooms = [{"t": punch, "dur": min(1.2, secs - punch), "scale": 1.25}] if p.get("zoom", True) else []
@@ -87,18 +91,23 @@ def make(con, cfg, item):
     popups = [{"t": max(0.0, min(secs - 1, float(pop.get("t", punch)))), "dur": 1.6, "emoji": pop.get("emoji", ""),
                "text": pop.get("text", ""), "picture": pic, "pos": "bottom"}] if (pop.get("emoji") or pop.get("text") or pic) else []
     nost = p.get("mood") == "nostalgic"
+    aes = p.get("mood") == "aesthetic"
+    if aes:  # calm full-screen edit: no sound effects, no punch-in, no pop-ups
+        sounds, zooms = [], []
     if nost:  # calm: no boom, no punch-in; a soft ding at most
         sounds, zooms = ([{"t": punch, "name": "ding", "vol": 0.3}] if p.get("sound") == "ding" else []), []
-    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31, mood="nostalgic" if nost else music.pick(cfg, "meme"))
+    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31, mood="nostalgic" if nost else "aesthetic" if aes else music.pick(cfg, "meme"))
     out = work / "video.mp4"
     top = p.get("caption")
     tw = p.get("twist") or {}
     if tw.get("text") and not str(tw["text"]).startswith("optional") and 1.0 < float(tw.get("t", 0)) < secs - 1:
         top = [{"t": 0, "text": top}, {"t": float(tw["t"]), "text": tw["text"]}]
         sounds.append({"t": float(tw["t"]), "name": "record_stop", "vol": 0.55})
+    if aes:
+        popups, top = [], p.get("caption")
     render.render(out, work, video=seg, start=0, length=secs, framing="fill", keep_source_audio=False,
-                  zooms=zooms, popups=popups, sounds=sounds, layout="meme", top_text=top,
-                  music=mus, music_vol=0.8 if nost else 0.55,
-                  look="nostalgic" if nost else None, top_style="TopW" if nost else "Top")
+                  zooms=zooms, popups=popups, sounds=sounds, layout="full" if aes else "meme", top_text=top,
+                  music=mus, music_vol=0.8 if (nost or aes) else 0.55,
+                  look="nostalgic" if nost else None, top_style="TopW" if nost else "Mid" if aes else "Top")
     seg.unlink(missing_ok=True); mus.unlink(missing_ok=True)
     return out

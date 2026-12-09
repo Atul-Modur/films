@@ -101,13 +101,13 @@ def find(cfg, query, n=15):
             continue
     return out
 
-def cut(src_clip, seconds, out, rng=random, start=None):
-    """One clip trimmed to `seconds`, normalised to the meme window (1080x1210, 30 fps), silent."""
+def cut(src_clip, seconds, out, rng=random, start=None, size=(1080, 1210)):
+    """One clip trimmed to `seconds`, normalised to `size` (default the meme window), 30 fps, silent."""
     src = _fetch(src_clip)
     d = min(seconds, max(1.5, src_clip["duration"] - 0.3))
     ss = start if start is not None else rng.uniform(0, max(0.0, src_clip["duration"] - d - 0.2))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.2f}", "-t", f"{d:.2f}", "-i", str(src), "-an",
-                    "-vf", "scale=1080:1210:force_original_aspect_ratio=increase,crop=1080:1210,fps=30,setsar=1,format=yuv420p",
+                    "-vf", f"scale={size[0]}:{size[1]}:force_original_aspect_ratio=increase,crop={size[0]}:{size[1]},fps=30,setsar=1,format=yuv420p",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out)], check=True)
     return d
 

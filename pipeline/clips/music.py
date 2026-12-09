@@ -24,6 +24,8 @@ def make(path, seconds, seed=0, bpm=None, mood="silly"):
         return _nostalgic(path, seconds, seed)
     if mood == "phonk":
         return _phonk(path, seconds, seed)
+    if mood == "aesthetic":  # slowed phonk: same kit, half the energy
+        return _phonk(path, seconds, seed, bpm=random.Random(seed).choice([96, 100, 104]), clap=False)
     rng = random.Random(seed)
     bpm = bpm or rng.choice([118, 124, 130, 138])
     beat = 60 / bpm
@@ -125,11 +127,11 @@ def _808(freq, dur):
     ph = 2 * np.pi * np.cumsum(f) / SR
     return np.tanh(2.2 * np.sin(ph) * np.exp(-t * 1.6)) * np.minimum(1, (dur - t) / 0.02)
 
-def _phonk(path, seconds, seed=0):
+def _phonk(path, seconds, seed=0, bpm=None, clap=True):
     """Drift-phonk-style loop made from scratch: cowbell riff in a minor/phrygian key, 808 slides,
     claps on the half-time backbeat, rolling hats. ~140 bpm (felt as 70)."""
     rng = random.Random(seed)
-    bpm = rng.choice([132, 138, 144])
+    bpm = bpm or rng.choice([132, 138, 144])
     s16 = 60 / bpm / 4                    # one sixteenth
     root = rng.choice([277.2, 293.7, 311.1, 329.6])   # C#4..E4 cowbell register
     scale = [0, 1, 3, 5, 7, 8, 10]         # phrygian: the dark phonk sound
@@ -155,7 +157,7 @@ def _phonk(path, seconds, seed=0):
                 add(_cowbell(hz(note), s16 * 2.5), 0.22)
             if i in (0, 10) or (i == 7 and bar % 2):  # 808 hits (half-time groove)
                 add(_808(hz(bass[(bar + i // 8) % 4]) / 8, s16 * 6), 0.55)
-            if i == 8:  # clap on the half-time backbeat
+            if i == 8 and clap:  # clap on the half-time backbeat
                 c = noise(0.18) * np.exp(-np.arange(int(SR * 0.18)) / (SR * 0.035))
                 add(c, 0.32)
             if i % 2 == 0 or (bar % 2 and i >= 12):  # hats, with a roll at the end of every other bar
