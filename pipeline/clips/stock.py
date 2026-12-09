@@ -189,6 +189,8 @@ def picture(query, workdir, rng=random):
         about = (pg.get("title", "") + " " + re.sub(r"<[^>]+>", "", (meta.get("ImageDescription") or {}).get("value", ""))).lower()
         words = [w for w in re.findall(r"[a-z]+", query.lower()) if len(w) > 2]
         nouns = words[-1:] or words
+        # a named person ("Napoleon portrait") must be in it too, or we'd show a random stranger
+        nouns += [w.lower() for w in re.findall(r"\b[A-Z][a-z]{2,}", query) if w.lower() not in nouns]
         if not all(w in about for w in nouns):
             continue
         p = Path(workdir) / f"pic_{pg.get('pageid')}.jpg"

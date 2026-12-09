@@ -22,15 +22,38 @@ Rules:
 - Silly pictures: 1-3 beats can show a silly picture sticker instead of an emoji ("picture": 2-3 search words
   for a free photo, e.g. "surprised cat", "goat screaming", "confused dog", "potato").
 - Meme beats: mark 2-4 moments for a reaction pop-up (an emoji, optional 1-3 word meme text) and a sound
-  effect (boom, whoosh, ding, pop, riser, record_stop, drum_hit). Use them where a viewer would react."""
+  effect (boom, whoosh, ding, pop, riser, record_stop, drum_hit). Use them where a viewer would react.
+GENUINELY INTERESTING (Atul's main ask): every story must contain at least two real, surprising, checkable facts
+woven into the plot (e.g. Napoleon really was mobbed by rabbits at a hunt, Tesla really fell in love with a pigeon,
+Ben Franklin really proposed the turkey jokes, Einstein really turned down being president of Israel). Search the
+web to confirm each one. The viewer should leave knowing something weird and true. No generic plots: be specific,
+escalate, give each character a voice that fits who they really were, and land a twist nobody saw coming.
+CROSSOVERS (several famous people in one brainrot story): use the cast you are given, long-dead historical figures
+only. It is kind "fiction" and the narration makes that obvious from line one ("imagine...", "so in this
+universe..."). Only make fun of what they are publicly known for; nothing sexual, hateful, or degrading. Never put
+living celebrities, influencers or streamers in a story. Real facts in a crossover must still be true, and you list
+them in "sources"."""
 
 def write(con, cfg, item_id):
     sc = cfg.get("story") or {}
     told = [r["title"] for r in con.execute("SELECT title FROM items WHERE kind='story' AND title IS NOT NULL "
                                             "ORDER BY id DESC LIMIT 80")]
-    lane = random.choice(sc.get("lanes") or ["weird true internet stories"])
+    lanes = [l if isinstance(l, dict) else {"lane": l, "weight": 1} for l in (sc.get("lanes") or [])] \
+        or [{"lane": "weird true internet stories", "weight": 1}]
+    lane = random.choices([l["lane"] for l in lanes], weights=[float(l.get("weight", 1)) for l in lanes])[0]
+    extra = ""
+    if lane.startswith("crossover"):
+        cast = random.sample(sc.get("cast") or ["Napoleon", "Albert Einstein", "Nikola Tesla"],
+                             k=min(random.choice([3, 4]), len(sc.get("cast") or [1, 2, 3])))
+        seeds = random.sample(sc.get("premises") or ["they end up in the same group chat"],
+                              k=min(3, len(sc.get("premises") or [1])))
+        extra = (f"\nCast (use all of them): {', '.join(cast)}"
+                 f"\nPremise ideas (pick one or invent something funnier in the same spirit): {json.dumps(seeds)}"
+                 "\nUse their real quirks and at least two real weird facts about them as plot points."
+                 "\nPictures: you can use the characters' portraits as silly picture stickers"
+                 " (picture: e.g. 'Napoleon portrait').")
     lo, hi = sc.get("words", [140, 190])
-    prompt = f"""Write one story Short. Lane: {lane}
+    prompt = f"""Write one story Short. Lane: {lane}{extra}
 Channel style (follow it, especially for the title): {cfg.get("style_notes") or "-"}
 Length: {lo}-{hi} words of narration.
 Stories already told (never repeat one, or the same incident): {json.dumps(told) if told else "none yet"}
@@ -46,7 +69,7 @@ Reply with JSON only:
   "tags": ["..."],
   "sources": ["for true stories: where the facts can be checked"]}}"""
     s = parse(llm.ask(prompt, cfg, model_key="clips_writer", system=SYSTEM, con=None, item_id=None,
-                      web=lane.startswith("real") or "really happened" in lane, timeout=600))
+                      web=True, timeout=600))  # every story now carries real facts to check
     if not s.get("lines"):
         raise ValueError("story has no lines")
     s["lane"] = lane

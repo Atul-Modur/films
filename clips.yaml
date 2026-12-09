@@ -29,11 +29,33 @@ publish:
 
 story:
   # Topic lanes for brainrot stories. Writer picks one, never repeats a story it already told.
+  # Atul (2026-12-09): more creative, genuinely interesting; brainrot crossovers with several famous people.
+  # Weight = how often the lane is picked. "crossover" lanes use the cast + premises below.
   lanes:
-    - "real internet mysteries and strange true incidents (told accurately)"
-    - "Roblox myths, lore and hacker legends (say clearly when something is a legend)"
-    - "gaming urban legends and weird glitches that really happened"
-    - "unhinged but harmless fictional stories (labelled as a story)"
+    - {lane: "crossover: famous historical people thrown together into one absurd brainrot story (fiction)", weight: 5}
+    - {lane: "real internet mysteries and strange true incidents (told accurately)", weight: 2}
+    - {lane: "real history so weird it sounds fake, told like gossip (told accurately)", weight: 2}
+    - {lane: "Roblox myths, lore and hacker legends (say clearly when something is a legend)", weight: 1}
+    - {lane: "gaming urban legends and weird glitches that really happened", weight: 1}
+  # Cast for crossovers: historical figures only (long dead, public record). 3-4 are picked at random.
+  cast: [Napoleon, Albert Einstein, Nikola Tesla, Thomas Edison, Cleopatra, Julius Caesar, Isaac Newton,
+         Leonardo da Vinci, Shakespeare, Genghis Khan, Abraham Lincoln, Marie Curie, Beethoven, Mozart,
+         Benjamin Franklin, Joan of Arc, Socrates, Henry VIII, Queen Victoria, Vincent van Gogh,
+         Alexander the Great, Ada Lovelace, Charles Darwin, Houdini, Rasputin, Galileo, Sun Tzu, Archimedes]
+  # Premise seeds: the writer picks one OR invents a better one in the same spirit.
+  premises:
+    - "they're forced into the same Discord group project and one of them does nothing"
+    - "they all join one Roblox server and the server lags at the worst moment"
+    - "a group chat where one person keeps leaving people on read"
+    - "they compete on a cooking show and someone's dish is a war crime against food"
+    - "they share one flat; chore rota drama"
+    - "a reality show elimination with a betrayal twist"
+    - "they're stuck in a lift and have to invent a way out"
+    - "a school sports day where everyone cheats using their own real skill"
+    - "they try to start a YouTube channel together and argue about the thumbnail"
+    - "speed-dating night (wholesome, no romance details) that turns into a debate"
+    - "an escape room where every puzzle is about one of them"
+    - "a fantasy football draft but they draft each other's inventions"
   words: [140, 190]             # ~45-60 seconds at the narrator's pace
   voice: {engine: kokoro, voice: am_puck, speed: 1.18}   # its own voice, not Curious Minute's narrators
 
