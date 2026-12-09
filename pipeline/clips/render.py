@@ -184,6 +184,8 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
         fc.append(f"[{cur}]pad={W}:{H}:0:{MEME_TOP}:black[pd]")
         cur = "pd"
     n_in = 1
+    # Atul (2026-12-09): no random emojis slapped on clips. Only real pictures or a punchline label survive.
+    popups = [x for x in popups if x.get("picture") or str(x.get("text") or "").strip()]
     for i, p in enumerate(popups):
         png = work / f"pop{i}.png"
         pw, ph = popup_png(png, p.get("emoji", ""), p.get("text", ""), p.get("picture"))
