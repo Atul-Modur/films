@@ -9,7 +9,7 @@ channel:
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
 # Clips need at least one source below; until then every video is a story.
-mix: {meme: 0.4, story: 0.25, edit: 0.2, clip: 0.15}   # edit = beat-synced phonk edit (Atul ref, 2026-12-09)
+mix: {game: 0.7, story: 0.15, meme: 0.15}   # game = our own recorded gameplay skits (Atul 2026-12-09: real game footage, not stock)
 # Atul's reference Shorts (2026-12-08; public titles only): "That one zombie in Minecraft", "Bro's got some
 # explaining to do 😭🙏", "Leave bro alone 😭🙏", "Bro is NOT the hero 😭 🙏". Read by the writer and editor.
 style_notes: |

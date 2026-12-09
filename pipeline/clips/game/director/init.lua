@@ -17,7 +17,16 @@ minetest.register_entity("director:actor", {
     stepheight = 0.6, makes_footstep_sound = true, nametag = "", nametag_color = "#FFFFFF"},
   on_activate = function(self) self.object:set_acceleration({x = 0, y = -9.81, z = 0})
     self.object:set_armor_groups({immortal = 1}) end,
-  on_blast = function(self) self.flying = true; mark("blast_hit"); return false, true, {} end,
+  on_blast = function(self)  -- a readable cartoon arc instead of the engine's 60 m/s knockback
+    if self.flying or self.immune then return false, false, {} end
+    self.flying = true; self.fly_t = 0; mark("blast_hit")
+    local o = self.object; local p = o:get_pos(); local c = self.blast_from or {x = 0, y = p.y, z = 0}
+    local d = vector.subtract(p, c); d.y = 0
+    if vector.length(d) < 0.1 then d = {x = 0, y = 0, z = -1} end
+    d = vector.multiply(vector.normalize(d), self.launch_h or 5)
+    o:set_velocity({x = d.x, y = self.launch_v or 13, z = d.z})
+    return false, false, {}
+  end,
   on_step = function(self, dtime)
     local o = self.object
     if self.target then
@@ -31,8 +40,10 @@ minetest.register_entity("director:actor", {
     if self.flying then  -- spin while airborne, then flop
       o:set_yaw(o:get_yaw() + dtime * 12)
       local v = o:get_velocity()
-      if math.abs(v.y) < 0.05 and (self.fly_t or 0) > 0.4 then self.flying = false; o:set_animation(ANIM.lay, 30)
+      if math.abs(v.y) < 0.05 and (self.prev_vy or 0) < -1 and (self.fly_t or 0) > 0.4 then
+        self.flying = false; o:set_animation(ANIM.lay, 30); o:set_yaw(self.land_yaw or o:get_yaw())
         o:set_velocity({x = 0, y = 0, z = 0}); mark("landed") end
+      self.prev_vy = v.y
       self.fly_t = (self.fly_t or 0) + dtime
     end
   end,
@@ -70,11 +81,19 @@ local function box(a, b, node)
 end
 
 local DO = {}
-function DO.ground(e)  -- grass floor, clear sky above
+function DO.ground(e)  -- grass floor with dirt under it and clear sky above (one VoxelManip write)
   local r = e.radius or 30; local g = e.y or 8
-  box({-r, g - 3, -r}, {r, g - 1, r}, "default:dirt")
-  box({-r, g, -r}, {r, g, r}, e.node or "default:dirt_with_grass")
-  box({-r, g + 1, -r}, {r, g + 25, r}, "air")
+  local vm = minetest.get_voxel_manip()
+  local p1, p2 = vm:read_from_map({x = -r, y = g - 3, z = -r}, {x = r, y = g + 25, z = r})
+  local area = VoxelArea:new({MinEdge = p1, MaxEdge = p2})
+  local data = vm:get_data()
+  local dirt, top, air = minetest.get_content_id("default:dirt"),
+    minetest.get_content_id(e.node or "default:dirt_with_grass"), minetest.get_content_id("air")
+  for z = -r, r do for x = -r, r do
+    for y = g - 3, g + 25 do
+      data[area:index(x, y, z)] = (y < g) and dirt or (y == g) and top or air
+    end end end
+  vm:set_data(data); vm:calc_lighting(); vm:write_to_map(true)
 end
 function DO.trees(e)  -- apple / pine trees at the given spots
   for _, t in ipairs(e.at or {}) do
@@ -100,6 +119,7 @@ function DO.actor(e)
   local o = minetest.add_entity(V(e.at), "director:actor"); actors[e.id] = o
   o:set_properties({nametag = e.nametag or "", textures = {e.skin or "character.png"}})
   o:set_yaw(e.yaw or 0); o:set_animation(ANIM[e.anim or "stand"], 30)
+  o:get_luaentity().immune = e.immune
 end
 function DO.walk(e) local o = actors[e.id]; if not o then return end
   local l = o:get_luaentity(); l.target = V(e.to); l.speed = e.speed or 2; o:set_animation(ANIM.walk, 30) end
@@ -112,7 +132,10 @@ function DO.tnt(e)  -- lit TNT, explodes after fuse seconds
   local p = V(e.at); minetest.set_node(p, {name = "tnt:tnt_burning"})
   minetest.get_node_timer(p):start(e.fuse or 4)
 end
-function DO.boom(e) tnt.boom(V(e.at), {radius = e.radius or 3, damage_radius = (e.radius or 3) * 2,
+function DO.boom(e)
+  for _, o in pairs(actors) do local l = o:get_luaentity(); if l then l.blast_from = V(e.at)
+    l.launch_v = e.launch_v; l.launch_h = e.launch_h end end
+  tnt.boom(V(e.at), {radius = e.radius or 3, damage_radius = (e.radius or 3) * 2,
   explode_center = true, ignore_protection = true, ignore_on_blast = false}) end
 function DO.remove(e) local o = actors[e.id]; if o then o:remove(); actors[e.id] = nil end end
 function DO.camera(e)
@@ -125,14 +148,19 @@ function DO.shake(e) local s = cam:get_luaentity().shot; if s then s.shake = e.a
 function DO.time(e) minetest.set_timeofday(e.value or 0.5) end
 function DO.finish() mark("end"); minetest.request_shutdown("done", false, 0) end
 
+local function play(e)
+  local fn = DO[e["do"]]
+  if fn then local ok, err = pcall(fn, e); if not ok then minetest.log("error", "DIRECTOR ERROR " .. tostring(err)) end end
+  if e.mark then mark(e.mark) end
+end
+
 local function run()
   minetest.set_timeofday(scene.time or 0.5)
+  for _, e in ipairs(scene.events or {}) do  -- the set (t < 0.5) is built right away, in order
+    if (e.t or 0) < 0.5 then play(e) end
+  end
   for _, e in ipairs(scene.events or {}) do
-    minetest.after(e.t or 0, function()
-      local fn = DO[e["do"]]
-      if fn then local ok, err = pcall(fn, e); if not ok then minetest.log("error", "DIRECTOR ERROR " .. tostring(err)) end end
-      if e.mark then mark(e.mark) end
-    end)
+    if (e.t or 0) >= 0.5 then minetest.after(e.t, function() play(e) end) end
   end
 end
 
@@ -142,6 +170,7 @@ minetest.register_on_joinplayer(function(p)
     breathbar = false, minimap = false, minimap_radar = false, chat = false})
   p:set_properties({visual_size = {x = 0, y = 0}, textures = {"blank.png"}, makes_footstep_sound = false})
   p:set_physics_override({gravity = 0, speed = 0, jump = 0})
+  p:set_fov(scene.fov or 58, false, 0)  -- tighter than the default 72: actors read on a phone
   p:set_nametag_attributes({text = " ", color = {a = 0, r = 0, g = 0, b = 0}})
   local c = scene.events[1] and scene.events[1].from or {0, 12, -10}
   local area = scene.area or 32

@@ -99,7 +99,7 @@ def record(scene, out, size=(720, 1280), fps=30, timeout=180):
         shutil.rmtree(root, ignore_errors=True)
         raise RuntimeError("gameplay recording failed: " + "".join((errs or log)[-8:]))
     # keep from the scene start (the world loading screen is cut) to the end mark
-    a = max(0.0, marks["start"] + 0.5)   # world fog settles in the first half second
+    a = max(0.0, marks["start"] + 1.0)   # world fog settles in the first second
     b = marks.get("end", a + 60)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", str(raw),
                     "-vf", f"crop={w_}:{h_ - CHAT}:0:{CHAT}", "-c:v", "libx264", "-preset", "medium", "-crf", "17",

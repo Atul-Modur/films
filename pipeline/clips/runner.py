@@ -36,6 +36,9 @@ def make_one(con, cfg):
     if not stock.available(cfg):
         mix.pop("meme", None)              # memes need stock footage
         mix.pop("edit", None)
+    from . import gameplay
+    if not gameplay.available():
+        mix.pop("game", None)              # gameplay skits need minetest + Xvfb on the machine
     if not mix or sum(mix.values()) <= 0:
         mix = {"story": 1}
     kind = random.choices(list(mix), weights=list(mix.values()))[0]
@@ -43,7 +46,7 @@ def make_one(con, cfg):
     if want.startswith("meme:"):  # e.g. meme:split / meme:nostalgic / meme:aesthetic
         os.environ["FILMS_MEME_MOOD"] = want.split(":", 1)[1]
         want = "meme"
-    if want in ("meme", "story", "clip", "edit"):  # manual runs: make this kind
+    if want in ("meme", "story", "clip", "edit", "game"):  # manual runs: make this kind
         kind = want
     item_id = cdb.create(con, kind, stage="planned")
     try:
@@ -62,6 +65,15 @@ def make_one(con, cfg):
             set_now("editing the meme (caption bar, music, punchline)", item_id)
             item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
             return _finish(con, item_id, meme.make(con, cfg, item))
+        if kind == "game":
+            from . import game
+            set_now("writing a gameplay skit", item_id)
+            p = game.plan(con, cfg, item_id)
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering")
+            cdb.log(con, item_id, "writer", f"skit {p['template']}: {json.dumps(p.get('captions'))[:200]}")
+            set_now("recording the gameplay and editing it", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            return _finish(con, item_id, game.make(con, cfg, item))
         if kind == "edit":
             from . import beatedit
             set_now("planning a phonk edit", item_id)
@@ -160,6 +172,8 @@ def _description(item):
         d += f"\n\n{what}: {src['credit']} ({how})".replace(" ()", "")
         if src.get("page"):
             d += f" {src['page']}"
+    if src.get("license_note"):  # our own recorded gameplay (CC BY-SA game media)
+        d += "\n\n" + src["license_note"]
     m = src.get("music") or {}
     if m.get("title"):
         d += f"\n\nMusic: {m['title']} by {m.get('artist') or 'unknown'} ({m.get('source') or ''}, {m.get('license') or ''})".replace(" (, )", "")

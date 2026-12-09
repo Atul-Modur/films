@@ -42,6 +42,10 @@ on:
         description: "clips mode only: post this ready video number now (e.g. 5), even while uploads are paused; makes nothing"
         type: string
         default: ""
+      sample_key:
+        description: "Optional: a public key (base64 PEM). The newest clips video is sent back encrypted with it as a run artifact, for review only"
+        type: string
+        default: ""
       post_now:
         description: "Post approved/scheduled videos right away instead of waiting for the 3 PM / 7 PM slots (still max 2 a day)"
         type: boolean
@@ -137,6 +141,8 @@ jobs:
         if: env.MODE == 'clips'
         run: |
           sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null || true
+          # our own gameplay: Minetest (open source) rendered on a virtual screen and recorded
+          sudo apt-get install -y -qq --no-install-recommends minetest xvfb >/dev/null || echo "::warning::minetest didn't install; no gameplay skits"
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
           pip install -q yt-dlp || true   # Twitch clips of allowlisted streamers only (permission in clips.yaml)
           # licensed music tracks (encrypted: the repo is public and the licences don't allow sharing the files)
@@ -214,6 +220,11 @@ jobs:
               ccon = cdb.connect()
               for r in ccon.execute("SELECT stage, COUNT(*) n FROM items GROUP BY stage"):
                   print(f"clips channel videos in {r['stage']}: {r['n']}")
+              try:
+                  nref = ccon.execute("SELECT COUNT(*) FROM refs").fetchone()[0]
+                  print(f"clips channel references from email: {nref}")
+              except Exception:
+                  pass
               cerr = ccon.execute("SELECT COUNT(*) FROM events WHERE at>? AND level='error'", (time.time() - 4 * 3600,)).fetchone()[0]
               if cerr:
                   print(f"::warning::clips channel: {cerr} error(s) this run; details are on the dashboard")
@@ -240,6 +251,36 @@ jobs:
                   where = " <- ".join(f"{p.rsplit('/', 1)[-1]}:{n}" for p, n in locs[-3:][::-1] if "/pipeline/" in p or "/scripts/" in p)
                   print(f"error at {where or 'unknown'}: {kind.group(0) if kind else 'non-traceback error'}")
           PY
+
+      - name: Encrypted review copy of the newest clips video
+        if: always() && env.MODE == 'clips' && inputs.sample_key != ''
+        env:
+          SAMPLE_KEY: ${{ inputs.sample_key }}
+        run: |
+          set -e
+          mkdir -p review
+          mkdir -p review/plain
+          F=$(ls -t output/clips/*/video.mp4 2>/dev/null | head -1 || true)
+          if [ -n "$F" ]; then cp "$F" review/plain/video.mp4; basename $(dirname "$F") > review/plain/id.txt; fi
+          cp data/clips_taste.md data/curious_taste.md review/plain/ 2>/dev/null || true
+          python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT * FROM refs ORDER BY received DESC')],indent=1))" > review/plain/refs.json 2>/dev/null || true
+          python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;r=c.execute('SELECT id,title,plan,stage FROM items ORDER BY id DESC LIMIT 1').fetchone();print(json.dumps(dict(r),indent=1))" > review/plain/item.json 2>/dev/null || true
+          python -c "import sqlite3;c=sqlite3.connect('data/clips.db');[print(*r) for r in c.execute('SELECT item_id,agent,level,substr(message,1,1500) FROM events ORDER BY at DESC LIMIT 15')]" > review/plain/events.txt 2>/dev/null || true
+          tar -czf review/plain.tgz -C review plain && rm -rf review/plain
+          echo "$SAMPLE_KEY" | base64 -d > review/pub.pem
+          openssl rand -hex 32 > review/k
+          openssl pkeyutl -encrypt -pubin -inkey review/pub.pem -pkeyopt rsa_padding_mode:oaep -in review/k -out review/key.enc
+          openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -pass file:review/k -in review/plain.tgz -out review/review.enc
+          rm review/k review/pub.pem review/plain.tgz
+
+      - name: Upload the encrypted review copy
+        if: always() && env.MODE == 'clips' && inputs.sample_key != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: review
+          path: review/
+          retention-days: 3
+          if-no-files-found: ignore
 
       - name: Send video previews to the dashboard
         if: always()
