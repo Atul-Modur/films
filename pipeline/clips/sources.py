@@ -22,8 +22,10 @@ def problems(src):
         out.append(f"permission.type must be one of {sorted(PERMISSION_TYPES)}")
     if not str(p.get("proof") or "").strip():
         out.append("permission.proof is empty (link to the clipping program, rules or message)")
-    if not (src.get("drive_folder") or src.get("files") or src.get("commons_search")):
-        out.append("no footage: add drive_folder, files or commons_search")
+    if not (src.get("drive_folder") or src.get("files") or src.get("commons_search") or src.get("twitch")):
+        out.append("no footage: add drive_folder, files, commons_search or twitch")
+    if src.get("twitch") and p.get("type") not in ("written", "clipping_program"):
+        out.append("twitch sources need permission.type written or clipping_program (+ proof)")
     if src.get("commons_search") and p.get("type") != "free_license":
         out.append("commons_search needs permission.type free_license")
     for u in [src.get("drive_folder") or "", *(src.get("files") or [])]:
@@ -92,6 +94,16 @@ def list_files(src):
         else:
             name = Path(urllib.parse.urlparse(u).path).name or "video.mp4"
             out.append({"name": name, "url": u, "ref": u, "size": 0, "duration": None})
+    tw = src.get("twitch")
+    if tw:  # the streamer's top clips from the last hours (Helix API); permission checked in problems()
+        from . import twitch
+        if twitch.configured():
+            login = tw if isinstance(tw, str) else tw.get("login")
+            hours = float((tw if isinstance(tw, dict) else {}).get("hours", src.get("hours", 48)))
+            try:
+                out += twitch.clips(login, hours=hours, n=int(src.get("max_clips", 20)))
+            except Exception:
+                pass
     min_s = float(src.get("min_seconds", 120))
     for q in src.get("commons_search") or []:  # long free-licensed videos (licence checked per file in stock.search)
         from . import stock
@@ -103,7 +115,7 @@ def list_files(src):
             if min_s <= h.get("duration", 0) <= float(src.get("max_seconds", 3600)) and h["url"]:
                 out.append({"name": h["desc"][:80], "url": h["url"], "ref": h["id"], "size": 0, "duration": h["duration"],
                             "credit": f"{h['author']} ({h['provider']})", "page": h.get("page"), "commons": True})
-    return [f for f in out if f["ref"].startswith(("drive:", "commons-")) or f["name"].lower().endswith(VIDEO_EXT)]
+    return [f for f in out if f["ref"].startswith(("drive:", "commons-", "twitch:")) or f["name"].lower().endswith(VIDEO_EXT)]
 
 def fetch(src, f, max_bytes=4_000_000_000):
     """Download one file into the cache (once). Returns its local path."""
@@ -112,6 +124,9 @@ def fetch(src, f, max_bytes=4_000_000_000):
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if f["ref"].startswith("twitch:"):
+        from . import twitch
+        return twitch.download(f["url"], dest)
     tmp = dest.with_suffix(".part")
     from .stock import UA  # Wikimedia asks for a descriptive User-Agent
     req = urllib.request.Request(f["url"], headers={"User-Agent": UA})
@@ -134,4 +149,6 @@ def pick_file(src, used_refs, rng=random):
     if not files:
         return None
     fresh = [f for f in files if f["ref"] not in used_refs]
+    if any(f.get("views") for f in fresh):  # Twitch: most-viewed fresh clip first (the guide's "scout wide")
+        return max(fresh, key=lambda f: f.get("views") or 0)
     return rng.choice(fresh or files)

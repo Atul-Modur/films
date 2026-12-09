@@ -76,6 +76,12 @@ clip:
 # Footage comes ONLY from files the creator (or you) put up for clippers: a public Google Drive folder
 # (needs Drive API enabled on the Google Cloud project) or direct file links. Never YouTube/Twitch rips.
 sources:
+  # Twitch streamers Atul has permission to clip (2026-12-09). Fill one in per streamer:
+  #  - id: streamername
+  #    creator: "StreamerName"
+  #    twitch: {login: streamername, hours: 48}        # their most-viewed clips from the last 48 h
+  #    credit: "@StreamerName (Twitch)"
+  #    permission: {type: written, proof: "link/screenshot of their OK or clipping-program rules", rules: "credit in video + description"}
   # Public-domain NASA mission footage on Wikimedia Commons (astronauts falling over, singing, joking on the Moon).
   # Real talk + real reactions, free to reuse; each file's licence is checked and credited.
   - id: nasa
