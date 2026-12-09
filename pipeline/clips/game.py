@@ -52,7 +52,7 @@ def little_bro_tnt(rng, names):
         {"t": 10.8, "do": "boom", "at": [1, 9, 0], "radius": 5, "launch_v": 12, "launch_h": 3.2, "mark": "boom"},
         {"t": 10.85, "do": "shake", "amount": 0.3},
         {"t": 10.9, "do": "camera", "from": [0.5, 9.2, -12.5], "to": [5, 11, -22], "look_actor": "a", "dur": 2.4},
-        {"t": 14.2, "do": "camera", "from": [10, 9.6, 2], "look_actor": "b", "mark": "aftermath"},
+        {"t": 14.2, "do": "camera", "from": [-3, 12.5, -11], "to": [-1, 12, -9], "look_actor": "b", "dur": 2.2, "mark": "aftermath"},
         {"t": 16.4, "do": "finish"},
     ]
     return {"time": round(rng.uniform(0.38, 0.5), 2), "area": 56, "seed": rng.randint(1, 9999), "events": ev}
@@ -160,9 +160,11 @@ JSON:
  "sounds": {{"reveal": "one of: vine_boom, dun_dun, none", "boom": "one of: vine_boom, airhorn, none",
             "aftermath": "one of: bruh, sad_trombone, laugh_track, damage, none"}},
  "title": "casual title like 'Bro ... 😭🙏', max 60 chars, never ends with a question",
- "description": "1-2 casual lines + 3-5 hashtags",
+ "description": "1-2 casual lines + 3-5 hashtags (never #minecraft or #roblox; never say it is someone else's clip: we made it)",
  "why_funny": "one line"}}"""
     p = json.loads(_json(llm.ask(prompt, cfg, model_key="clips_writer", system=SYSTEM, timeout=300)))
+    import re
+    p["description"] = re.sub(r"#(minecraft|roblox)\w*", "", re.sub(r"(?i)[^.]*credit to the original[^.]*\.?", "", p.get("description", ""))).strip()
     p["template"] = name
     p["scene"] = _clear_shots(TEMPLATES[name](rng, p.get("names") or {}))
     return p
