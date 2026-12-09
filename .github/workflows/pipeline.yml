@@ -148,6 +148,7 @@ jobs:
           if ! ls /usr/share/games/minetest/games/minetest_game/game.conf /usr/share/minetest/games/minetest_game/game.conf 2>/dev/null; then
             sudo git clone -q --depth 1 https://github.com/minetest/minetest_game /usr/local/share/films/minetest_game && echo "minetest_game from GitHub"
           fi
+          sudo mkdir -p /mnt/films && sudo chown "$(id -u)" /mnt/films || true   # room for big campaign files
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
           pip install -q yt-dlp || true   # Twitch clips of allowlisted streamers only (permission in clips.yaml)
           # licensed music tracks (encrypted: the repo is public and the licences don't allow sharing the files)

@@ -104,6 +104,33 @@ sources:
 #    drive_folder: "https://drive.google.com/drive/folders/YYYYYYYY"
 #    files: ["https://example.com/direct-link.mp4"]
 
+# CLIPPING-PROGRAM CAMPAIGNS (made only on request: clips mode, clips_kind campaign:<id>[:n]). Kept apart from
+# `sources` so normal clip runs never use them. file = the raw file the campaign gave us (never a platform page).
+campaigns:
+  - id: speed_expedia
+    name: "$8,000 Expedia x IShowSpeed (Reach, Content Rewards)"
+    creator: "IShowSpeed"
+    credit: "IShowSpeed"
+    file: "https://drive.google.com/file/d/1KHWJbCDoq_axH0N-QIIb5sQWqYsaj7px/view"   # stream file sent by Reach (Atul, 2026-12-09)
+    permission: {type: clipping_program, granted: "2026-12-09",
+                 proof: "https://contentrewards.com/c/campaigns/afeca1a0-f44c-46ad-8194-09d62b56589e (Atul joined; file from Reach)"}
+    rules: >-
+      Only IShowSpeed's Expedia segment from the 11.6.26 stream, 2:46:29 to the end. Must mention "Expedia" and Expedia
+      must be a major focus. Caption/text overlay must name the destination accurately. Hashtag #IShowSpeed. Never
+      portray IShowSpeed or Expedia negatively, no hate farming, no false narratives. No logos except Expedia.
+      No AI-generated content. English only.
+    start_s: 9989            # 2:46:29
+    must_mention: ["Expedia"]
+    keywords: ["trip", "travel", "flight", "fly", "vacation", "ticket", "destination", "hotel", "going to"]
+    hashtags: ["#IShowSpeed", "#Expedia"]
+    title_hashtags: ["#IShowSpeed"]
+    length_s: [15, 40]
+    clips_per_run: 3
+    min_score: 6
+    framing: fill            # stream is 16:9: centre crop to the face/action
+    music: false             # real stream audio only
+    delete_after: true       # the raw file is deleted from the runner after the run
+
 # Stock backgrounds for stories and meme clips (until our own gameplay exists). Fetched at run time through
 # official APIs, never scraped; creators and licenses are credited in the description.
 #   Wikimedia Commons (no key needed)  only CC0 / public domain / CC BY files are used (no share-alike, NC or ND).
