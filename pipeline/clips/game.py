@@ -87,7 +87,41 @@ def tnt_tower(rng, names):
     return {"time": round(rng.uniform(0.38, 0.5), 2), "area": 56, "seed": rng.randint(1, 9999), "events": ev}
 
 
-TEMPLATES = {"little_bro_tnt": little_bro_tnt, "tnt_tower": tnt_tower}
+def free_diamonds(rng, names):
+    """A block of diamonds sits alone in a field. The victim spots it and runs over, thrilled; right as
+    they reach it the ground under them vanishes and they drop down a deep shaft into lava. The friend
+    who built the trap walks up to the edge and celebrates."""
+    d = rng.choice([10, 12, 14])
+    ev = [
+        {"t": 0, "do": "ground", "y": 7, "radius": 50},
+        {"t": 0, "do": "camera", "from": [-9, 9.6, -9], "look_at": [0, 8.5, 0]},
+        {"t": 0.1, "do": "trees", "at": _trees(rng, keep_out=9)},
+        {"t": 0.15, "do": "fill", "from": [-2, 6 - d, -2], "to": [2, 6, 2], "node": "default:stone"},
+        {"t": 0.15, "do": "fill", "from": [-1, 8 - d, -1], "to": [1, 6, 1], "node": "air"},
+        {"t": 0.15, "do": "fill", "from": [-1, 7 - d, -1], "to": [1, 7 - d, 1], "node": "default:lava_source"},
+        {"t": 0.15, "do": "fill", "from": [-1, 6 - d, -1], "to": [1, 6 - d, 1], "node": "default:obsidian"},
+        {"t": 0.2, "do": "node", "at": [0, 8, 1], "node": "default:diamondblock"},
+        {"t": 0.2, "do": "actor", "id": "a", "at": [-14, 8, -2], "yaw": -1.57, "nametag": names.get("a", "me")},
+        {"t": 0.2, "do": "actor", "id": "b", "at": [6, 8, 7], "yaw": 2.4, "nametag": names.get("b", "my friend"),
+         "immune": True, "skin": "character.png^[colorize:" + rng.choice(["#3a6bff", "#ff4d6d", "#ffb703", "#8338ec"]) + ":70"},
+        {"t": 1.2, "do": "camera", "from": [-9, 9.6, -9], "to": [-6, 9.4, -6], "look_at": [0, 8.5, 0.5], "dur": 2, "mark": "setup"},
+        {"t": 3.4, "do": "camera", "from": [-16, 9.4, -6], "look_actor": "a", "mark": "reveal"},
+        {"t": 3.6, "do": "jump", "id": "a", "power": 5},
+        {"t": 4.3, "do": "walk", "id": "a", "to": [0, 8, -0.4], "speed": 4.2},
+        {"t": 7.0, "do": "camera", "from": [-5, 9.6, -6], "look_at": [0, 8.5, 0], "mark": "unaware"},
+        {"t": 7.75, "do": "fill", "from": [-1, 7, -1], "to": [1, 8, 1], "node": "air", "mark": "boom"},
+        {"t": 7.8, "do": "node", "at": [0, 8, 1], "node": "air"},
+        {"t": 8.0, "do": "camera", "from": [0.2, 9.4, -0.3], "look_actor": "a"},
+        {"t": 9.0, "do": "walk", "id": "b", "to": [1.4, 8, 2.4], "speed": 3},
+        {"t": 10.6, "do": "camera", "from": [-3.5, 10, -4.5], "look_actor": "b", "mark": "aftermath"},
+        {"t": 13.2, "do": "jump", "id": "b", "power": 5},
+        {"t": 13.9, "do": "jump", "id": "b", "power": 5},
+        {"t": 15.0, "do": "finish"},
+    ]
+    return {"time": round(rng.uniform(0.38, 0.5), 2), "area": 56, "seed": rng.randint(1, 9999), "events": ev}
+
+
+TEMPLATES = {"little_bro_tnt": little_bro_tnt, "tnt_tower": tnt_tower, "free_diamonds": free_diamonds}
 BEATS = ["setup", "reveal", "lit", "unaware", "boom", "aftermath"]
 
 SYSTEM = """You write the jokes for Lag Spike Lore, a Shorts channel of gameplay skits recorded in a
@@ -113,8 +147,8 @@ def plan(con, cfg, item_id):
 The skit ({name}): {doc}
 Beats, in order (each is a moment in the video): setup (the build / first shot), reveal (cut to the
 other character or the plan), lit (the TNT is lit), unaware (cut back to the victim, still happy),
-boom (explosion, victim launched), aftermath (final shot).
-Actors: "a" is the victim{', "b" is the culprit' if name == 'little_bro_tnt' else ''}. Their nametags float over their heads (1-2 words).
+boom (the disaster: explosion / floor vanishes), aftermath (final shot).
+Actors: "a" is the victim{', "b" is the culprit' if name in ('little_bro_tnt', 'free_diamonds') else ''}. Their nametags float over their heads (1-2 words).
 
 Earlier titles (never reuse): {earlier[:30]}
 

@@ -253,7 +253,7 @@ jobs:
           PY
 
       - name: Encrypted review copy of the newest clips video
-        if: always() && env.MODE == 'clips' && inputs.sample_key != ''
+        if: always() && inputs.sample_key != ''
         env:
           SAMPLE_KEY: ${{ inputs.sample_key }}
         run: |
@@ -273,14 +273,16 @@ jobs:
           openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -pass file:review/k -in review/plain.tgz -out review/review.enc
           rm review/k review/pub.pem review/plain.tgz
 
-      - name: Upload the encrypted review copy
-        if: always() && env.MODE == 'clips' && inputs.sample_key != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: review
-          path: review/
-          retention-days: 3
-          if-no-files-found: ignore
+      - name: Push the encrypted review copy (branch review-drop, overwritten each time)
+        if: always() && inputs.sample_key != ''
+        run: |
+          [ -f review/review.enc ] || exit 0
+          cd review
+          git init -q -b review-drop .
+          git -c user.name=films-bot -c user.email=films-bot@users.noreply.github.com add key.enc review.enc
+          git -c user.name=films-bot -c user.email=films-bot@users.noreply.github.com commit -qm "encrypted review copy"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-drop
+          echo "review copy pushed"
 
       - name: Send video previews to the dashboard
         if: always()
