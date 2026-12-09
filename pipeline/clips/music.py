@@ -193,6 +193,31 @@ def pick(cfg, kind, rng=random):
 #     "page": "https://pixabay.com/music/...", "license": "Pixabay Content License", "moods": ["phonk"]}]
 TRACKS = Path(__file__).resolve().parent.parent.parent / "assets" / "clips" / "music"
 
+def fetch_tracks(cfg):
+    """Download the tracks listed in clips.yaml music.tracks into TRACKS (once; CI caches the folder)
+    and write tracks.json. Failures just mean that track is skipped."""
+    import json, re, urllib.request
+    from .stock import UA
+    TRACKS.mkdir(parents=True, exist_ok=True)
+    meta = []
+    for t in (cfg.get("music") or {}).get("tracks") or []:
+        name = re.sub(r"[^a-z0-9]+", "-", f"{t.get('artist', '')}-{t.get('title', '')}".lower()).strip("-")[:60] + ".mp3"
+        dest = TRACKS / name
+        if not dest.exists() or dest.stat().st_size < 50_000:
+            try:
+                req = urllib.request.Request(t["url"], headers={"User-Agent": UA, "Referer": t.get("page") or ""})
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    dest.write_bytes(r.read())
+            except Exception:
+                dest.unlink(missing_ok=True)
+                continue
+        meta.append({"file": name, "title": t.get("title"), "artist": t.get("artist"), "source": "Pixabay",
+                     "page": t.get("page"), "license": t.get("license", "Pixabay Content License"),
+                     "moods": t.get("moods") or ["phonk"]})
+    if meta:
+        (TRACKS / "tracks.json").write_text(json.dumps(meta, indent=1))
+    return meta
+
 def tracks(mood="phonk"):
     import json
     f = TRACKS / "tracks.json"
@@ -227,6 +252,8 @@ def get(cfg, kind, path, seconds, seed=0, rng=random, mood=None):
     if mood == "none":
         return None, None
     if (cfg.get("music") or {}).get("real_tracks", True):
+        if not (TRACKS / "tracks.json").exists():
+            fetch_tracks(cfg)
         p, c = real(path, seconds, seed, "phonk" if mood == "aesthetic" else mood)
         if p:
             return p, c

@@ -114,7 +114,22 @@ backgrounds:
 # Background music, all generated from scratch (pipeline/clips/music.py), so no one can claim it.
 # phonk = cowbell + 808 drift-phonk loop (Atul, 2026-12-09); silly = bouncy chiptune; nostalgic memes use music-box.
 music:
-  real_tracks: true             # use licensed tracks from assets/clips/music (tracks.json) when there are any
+  real_tracks: true             # use the licensed tracks below when they're available, else generated music
+  # Real phonk from Pixabay (Pixabay Content License: free for monetized videos, no attribution required;
+  # we credit anyway). Atul approved these 6 on 2026-12-09. Downloaded once per runner into a cache.
+  tracks:
+    - {title: "Drift Phonk", artist: "Sub_Clair", page: "https://pixabay.com/music/phonk-drift-phonk-607579/",
+       url: "https://cdn.pixabay.com/download/audio/2026/09/21/audio_6f38020d16.mp3"}
+    - {title: "Phonk - Brazilian Phonk", artist: "alex-morgan", page: "https://pixabay.com/music/phonk-phonk-brazilian-phonk-phonk-music-545509/",
+       url: "https://cdn.pixabay.com/download/audio/2026/06/09/audio_b3027d57db.mp3"}
+    - {title: "Hard Phonk", artist: "AbsoluteSound", page: "https://pixabay.com/music/phonk-hard-phonk-phonk-music-529766/",
+       url: "https://cdn.pixabay.com/download/audio/2026/05/05/audio_a8df7ca0ff.mp3"}
+    - {title: "Phonk Aggressive Drift Night", artist: "alex-morgan", page: "https://pixabay.com/music/phonk-phonk-aggressive-drift-night-573644/",
+       url: "https://cdn.pixabay.com/download/audio/2026/07/25/audio_dc9b4de07f.mp3"}
+    - {title: "Gym Phonk", artist: "Kulakovka", page: "https://pixabay.com/music/phonk-gym-phonk-620567/",
+       url: "https://cdn.pixabay.com/download/audio/2026/10/14/audio_3d633891cf.mp3"}
+    - {title: "Drift Phonk Instrumental", artist: "Sub_Clair", page: "https://pixabay.com/music/phonk-drift-phonk-instrumental-633169/",
+       url: "https://cdn.pixabay.com/download/audio/2026/11/07/audio_359bd00632.mp3"}
   meme: {phonk: 0.85, silly: 0.15}
   story: phonk
   clip: phonk                   # "none" to keep only the clip's own audio

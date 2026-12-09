@@ -141,6 +141,14 @@ jobs:
               | tar -x -C assets/clips && echo "music tracks: $(ls assets/clips/music | grep -vc json)"
           fi
 
+      - name: Cache clips music (licensed tracks, downloaded once)
+        if: env.MODE == 'clips'
+        uses: actions/cache@v4
+        with:
+          path: assets/clips/music
+          key: clips-music-${{ hashFiles('clips.yaml') }}
+          restore-keys: clips-music-
+
       - name: Cache clips models (voice, speech-to-text)
         if: env.MODE == 'clips'
         uses: actions/cache@v4
