@@ -53,7 +53,7 @@ if __name__ == "__main__":
         print("Signing in Gmail (read-only): pick the curi0usm9nute account itself, not a brand account.")
         gm = build("gmail", "v1", credentials=gmail_credentials(interactive=True), cache_discovery=False)
         print("Gmail signed in:", gm.users().getProfile(userId="me").execute()["emailAddress"], "->", GMAIL_TOKEN.name)
-        print("Now add it to GitHub:  gh secret set GMAIL_TOKEN_JSON -R Atul-Modur/films < token_gmail.json")
+        print("Now add it to GitHub (PowerShell):  Get-Content token_gmail.json -Raw | gh secret set GMAIL_TOKEN_JSON -R Atul-Modur/films")
         sys.exit(0)
     if channel:
         print(f"Signing in the '{channel}' channel: pick THAT channel's Google account / brand account.")
