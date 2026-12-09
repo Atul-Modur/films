@@ -35,14 +35,24 @@ def plan(con, cfg, item_id):
         cdb.log(con, item_id, "finder", f"source {src['id']}: file longer than max_source_minutes, skipped", "warn")
         return None
     avoid = [(r["start"], r["end"]) for r in used_rows if r["file"] == f["ref"]]
-    cands = moments.candidates(path, n=cc.get("candidates", 6), length=(lo, hi), avoid=avoid)
+    sents, cands = [], []
+    if cc.get("transcribe", True) and dur <= cc.get("full_transcript_max_minutes", 60) * 60:
+        words = moments.transcribe_full(path)  # transcript-first: sentence windows, hype + talk ranked
+        if words:
+            cands, sents = moments.transcript_candidates(path, words, n=cc.get("candidates", 8),
+                                                         length=(lo, hi), avoid=avoid)
+            for c in cands:
+                c["transcript"] = [{**w, "t": round(w["t"] - c["start"], 2), "end": round(w["end"] - c["start"], 2)}
+                                   for w in words if c["start"] <= w["t"] < c["end"]]
+    if not cands:  # no speech (or too long to transcribe whole): loudness peaks, transcribed one by one
+        cands = moments.candidates(path, n=cc.get("candidates", 6), length=(lo, hi), avoid=avoid)
+        for c in cands:
+            c["transcript"] = moments.transcribe(path, c["start"], c["end"]) if cc.get("transcribe", True) else []
     if not cands:
         cdb.log(con, item_id, "finder", f"no fresh moments left in a {src['id']} file", "warn")
         return None
-    for c in cands:
-        c["transcript"] = moments.transcribe(path, c["start"], c["end"]) if cc.get("transcribe", True) else []
     perm = src.get("permission") or {}
-    shown = [{"i": i, "start": c["start"], "end": c["end"], "loudness_spike_db": c["score"],
+    shown = [{"i": i, "start": c["start"], "end": c["end"], "hype_score": c["score"],
               "transcript": " ".join(f"[{w['t']:.1f}] {w['word']}" for w in c["transcript"]) or "(no speech)"}
              for i, c in enumerate(cands)]
     prompt = f"""Channel style (follow it, especially for the title): {cfg.get("style_notes") or "-"}
@@ -53,8 +63,13 @@ Finished clip length: {lo}-{hi} seconds. Times in a transcript are seconds from 
 Candidates:
 {json.dumps(shown, indent=1)}
 
+First score EVERY candidate 1-10 for its chance as a viral Short: hook in the first 2 seconds, emotional punch
+(funny, shocking, wholesome), relatable, and makes sense on its own with no context. Then pick the best. If the best
+scores under {cc.get("min_score", 6)}, skip.
+
 Reply with JSON only:
-{{"skip": false, "why": "one line on why this one",
+{{"scores": [{{"i": 0, "score": 7, "reason": "short"}}],
+  "skip": false, "why": "one line on why this one",
   "pick": 0, "cut_start": 0.0, "cut_end": 30.0,
   "title": "under 60 chars, what happens, hooky, no clickbait the clip doesn't pay off",
   "hook": "2-6 words on top for the first 3 seconds",
@@ -67,6 +82,9 @@ Reply with JSON only:
   "tags": ["..."]}}
 cut_start/cut_end are seconds inside the picked candidate; all other times are seconds from cut_start."""
     p = parse(llm.ask(prompt, cfg, model_key="clips_editor", system=SYSTEM, timeout=400))
+    best = max([float(x.get("score", 0)) for x in p.get("scores") or []] or [10])
+    if best < float(cc.get("min_score", 6)):
+        p["skip"], p["why"] = True, f"best moment only scored {best}/10. " + str(p.get("why", ""))
     if p.get("skip"):
         cdb.log(con, item_id, "editor", f"skipped: {p.get('why', '')[:200]}")
         con.execute("INSERT INTO used VALUES (?,?,?,?,?,strftime('%s','now'))",
@@ -80,6 +98,11 @@ cut_start/cut_end are seconds inside the picked candidate; all other times are s
         a, b = 0.0, c["end"] - c["start"]
     b = min(b, a + hi)
     p["abs_start"], p["abs_end"] = round(c["start"] + a, 2), round(c["start"] + b, 2)
+    if sents:  # never start or end mid-sentence
+        s0, s1 = moments.snap(p["abs_start"], p["abs_end"], sents, c["start"], min(dur, c["start"] + a + hi + 3))
+        if s1 - s0 >= 6:
+            a, b = s0 - c["start"], s1 - c["start"]
+            p["abs_start"], p["abs_end"] = s0, s1
     p["words"] = [{**w, "t": w["t"] - a, "end": w["end"] - a} for w in c["transcript"] if a <= w["t"] < b]
     info = {"source_id": src["id"], "creator": src.get("creator"), "credit": src.get("credit"), "file": f["ref"],
             "start": p["abs_start"], "end": p["abs_end"], "permission": perm, "role": "clip"}

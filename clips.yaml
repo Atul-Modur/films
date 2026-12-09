@@ -61,9 +61,11 @@ story:
 
 clip:
   length_s: [10, 35]            # length of the finished clip Short
-  candidates: 6                 # loud/hype moments the finder hands to Claude per source video
+  candidates: 8                 # loud/hype moments the finder hands to Claude per source video
   max_source_minutes: 240       # skip longer source files
   transcribe: true              # faster-whisper (CPU) on candidate moments, so Claude knows what's said
+  full_transcript_max_minutes: 60   # files up to this long are transcribed whole: sentence windows, cut on sentence edges
+  min_score: 6                  # Claude scores each candidate 1-10 for virality; below this the clip is skipped
 
 # ALLOWLIST. Only footage listed here is ever used. Every creator needs a permission record:
 #   permission.type: own (our own recordings) | clipping_program (creator's public clipping program/rules)
