@@ -12,6 +12,11 @@ Good: 'The one kid in the group project who says "I'll do the title page"' / 'PO
 "easy" and it's stage 47' / 'My dog when the delivery guy walks past the SAME house he's walked past 900 times' /
 'Speedrunners when the game has one frame of lag' / mini stories that change the caption mid-clip
 (setup -> twist: 'Bro said "trust me, I've done this before"' ... then 'He had not done this before').
+Second format, "nostalgic" (Atul's reference): a POV with an exact year and a tiny, painfully specific childhood
+memory everyone had, e.g. 'POV: It's 2016, you're playing Temple Run and your sibling says "if you die, it's my
+turn"' / 'POV: it's 2012 and the whole family is waiting for the one computer to finish loading'. Soft, warm,
+bittersweet; the clip just has to feel like that memory (kids playing, old screens, rain on a window, a bus ride).
+Title like 'Those were the days 😭💗'. Pick mood "nostalgic" for these, "silly" for jokes.
 Bad: generic Minecraft/Fortnite "when you need X" jokes, anything you've seen a thousand times.
 Never use footage of real tragedies, wars, weapons tests, accidents with victims, or real people's suffering as
 the punchline, even if it's public domain; animals, objects, machines, slapstick and harmless fails only.
@@ -41,7 +46,7 @@ Free stock clips you can use (description from the stock site):
 {json.dumps(shown, indent=1)}
 
 Pick ONE clip and write the meme. Reply with JSON only:
-{{"pick": 0, "why": "one line",
+{{"pick": 0, "why": "one line", "mood": "silly | nostalgic",
   "caption": "the top caption, max 16 words; use \\n for a line break before a 'Me:' style punch",
   "twist": {{"t": 4.0, "text": "optional second caption that replaces the first mid-clip (mini story), or empty"}},
   "start": 0.0, "seconds": 9,
@@ -80,7 +85,10 @@ def make(con, cfg, item):
             cdb.update(con, item["id"], source=src)
     popups = [{"t": max(0.0, min(secs - 1, float(pop.get("t", punch)))), "dur": 1.6, "emoji": pop.get("emoji", ""),
                "text": pop.get("text", ""), "picture": pic, "pos": "bottom"}] if (pop.get("emoji") or pop.get("text") or pic) else []
-    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31)
+    nost = p.get("mood") == "nostalgic"
+    if nost:  # calm: no boom, no punch-in; a soft ding at most
+        sounds, zooms = ([{"t": punch, "name": "ding", "vol": 0.3}] if p.get("sound") == "ding" else []), []
+    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31, mood="nostalgic" if nost else "silly")
     out = work / "video.mp4"
     top = p.get("caption")
     tw = p.get("twist") or {}
@@ -89,6 +97,7 @@ def make(con, cfg, item):
         sounds.append({"t": float(tw["t"]), "name": "record_stop", "vol": 0.55})
     render.render(out, work, video=seg, start=0, length=secs, framing="fill", keep_source_audio=False,
                   zooms=zooms, popups=popups, sounds=sounds, layout="meme", top_text=top,
-                  music=mus, music_vol=0.55)
+                  music=mus, music_vol=0.8 if nost else 0.55,
+                  look="nostalgic" if nost else None, top_style="TopW" if nost else "Top")
     seg.unlink(missing_ok=True); mus.unlink(missing_ok=True)
     return out

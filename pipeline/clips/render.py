@@ -32,7 +32,8 @@ def chunks(words, max_words=3, gap=0.35):
         out.append(cur)
     return [{"t": c[0]["t"], "end": c[-1]["end"], "text": " ".join(x["word"] for x in c)} for c in out]
 
-def write_ass(path, caps, hook=None, label=None, credit=None, total=60.0, emphasis=(), cap_y=1180, top_text=None):
+def write_ass(path, caps, hook=None, label=None, credit=None, total=60.0, emphasis=(), cap_y=1180, top_text=None,
+              top_style="Top"):
     """caps = [{t,end,text}]. hook = top text for the first seconds. label = small corner tag (e.g. 'fictional story')."""
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -47,6 +48,7 @@ Style: Cap,Inter Black,92,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,10
 Style: Hook,Inter Black,78,&H0045C8FF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,8,3,8,70,70,190,1
 Style: Small,Inter Black,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,4,0,7,40,40,60,1
 Style: Top,Inter Black,88,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,8,60,60,110,1
+Style: TopW,Inter Black,62,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,3,22,0,2,90,90,1530,1
 Style: Credit,Inter Black,38,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,4,0,2,40,40,150,1
 
 [Events]
@@ -68,7 +70,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for k, x in enumerate(steps):
             t0 = 0.0 if k == 0 else float(x["t"])
             t1 = float(steps[k + 1]["t"]) if k + 1 < len(steps) else total
-            ev.append(f"Dialogue: 2,{_ass_time(t0)},{_ass_time(t1)},Top,,0,0,0,,"
+            ev.append(f"Dialogue: 2,{_ass_time(t0)},{_ass_time(t1)},{top_style},,0,0,0,,"
                       + ("" if k == 0 else "{\\fscx85\\fscy85\\t(0,100,\\fscx100\\fscy100)}")
                       + "\\N".join(_esc(y) for y in str(x["text"]).split("\n")))
     if hook and not top_text:
@@ -140,7 +142,8 @@ def _run(cmd):
 
 def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=None, keep_source_audio=True,
            zooms=(), popups=(), sounds=(), caps=(), hook=None, label=None, credit=None, emphasis=(),
-           generated_bg=False, seed=0, layout="full", top_text=None, music=None, music_vol=0.35):
+           generated_bg=False, seed=0, layout="full", top_text=None, music=None, music_vol=0.35,
+           look=None, top_style="Top"):
     """One ffmpeg pass. video = source file (None + generated_bg = generated background).
     audio = narration WAV (stories). zooms = [{t,dur,scale}]; popups = [{t,dur,emoji,text,pos}];
     sounds = [{t,name,vol}]; caps = [{t,end,text}]."""
@@ -167,6 +170,10 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
                    f"death_color={colors[1]}:stitch=1"]
         fc.append(f"[0:v]scale={W}:{BH}:flags=neighbor,hue=h=t*14,format=yuv420p,setsar=1[base]")
     cur = "base"
+    if look == "nostalgic":  # soft, warm, dreamy: like an old phone video remembered
+        fc.append(f"[{cur}]split[n1][n2];[n2]gblur=sigma=14[glow];[n1][glow]blend=all_mode=screen:all_opacity=0.35,"
+                  f"eq=saturation=1.3:contrast=1.04:gamma=1.04,colorbalance=rs=0.05:bs=-0.04,vignette=PI/5[lk]")
+        cur = "lk"
     if zooms:  # snap punch-ins on the whole frame (the meme "zoom" beat)
         z = "+".join(f"{max(0.0, float(x.get('scale', 1.3)) - 1):.3f}*between(it,{float(x['t']):.2f},"
                      f"{float(x['t']) + float(x.get('dur', 0.8)):.2f})" for x in zooms)
@@ -189,7 +196,8 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
         cur, n_in = f"p{i}", n_in + 1
     ass = work / "captions.ass"
     write_ass(ass, list(caps), hook=hook, label=label, credit=credit, total=length, emphasis=emphasis,
-              cap_y=MEME_TOP + int(MEME_H * 0.74) if meme else 1180, top_text=top_text)
+              cap_y=MEME_TOP + int(MEME_H * 0.74) if meme else 1180, top_text=top_text,
+              top_style=top_style)
     fc.append(f"[{cur}]subtitles=filename='{_ff(ass)}':fontsdir='{_ff(FONTS)}',format=yuv420p[vout]")
 
     # audio: source and/or narration, plus effects

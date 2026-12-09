@@ -19,7 +19,9 @@ def _tone(freq, dur, kind="square", decay=6.0):
     env = np.minimum(1, t / 0.005) * np.exp(-decay * t)
     return w * env
 
-def make(path, seconds, seed=0, bpm=None):
+def make(path, seconds, seed=0, bpm=None, mood="silly"):
+    if mood == "nostalgic":
+        return _nostalgic(path, seconds, seed)
     rng = random.Random(seed)
     bpm = bpm or rng.choice([118, 124, 130, 138])
     beat = 60 / bpm
@@ -55,6 +57,45 @@ def make(path, seconds, seed=0, bpm=None):
     fade = int(SR * 0.4)
     mix[-fade:] *= np.linspace(1, 0, fade)
     mix = mix / (np.max(np.abs(mix)) + 1e-9) * 0.7
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((mix * 32767).astype(np.int16).tobytes())
+    return Path(path)
+
+
+def _nostalgic(path, seconds, seed=0):
+    """Slow, soft, bittersweet: sine 'music box' arpeggios over a warm pad (vi-IV-I-V), ~80 bpm."""
+    rng = random.Random(seed)
+    beat = 60 / rng.choice([74, 78, 82])
+    root = rng.choice([220.0, 233.1, 261.6])
+    hz = lambda semis: root * 2 ** (semis / 12)
+    chords = [[9, 12, 16], [5, 9, 12], [0, 4, 7], [7, 11, 14]]  # vi IV I V
+    n = int(SR * (seconds + 2))
+    mix = np.zeros(n)
+    t, k = 0.0, 0
+    while t < seconds + 1:
+        ch = chords[(k // 4) % 4]
+        i = int(t * SR)
+        if k % 4 == 0:  # pad: whole bar, slow attack
+            d = beat * 4
+            m = int(SR * d)
+            tt = np.arange(m) / SR
+            env = np.minimum(1, tt / 0.6) * np.minimum(1, (d - tt) / 0.6)
+            pad = sum(np.sin(2 * np.pi * hz(x - 12) * tt) for x in ch) / 3 * env
+            mix[i:i + m] += 0.35 * pad[: max(0, n - i)]
+        for h in range(2):  # music-box arpeggio on eighths
+            note = ch[(k * 2 + h) % 3] + 12 * (1 if (k + h) % 3 == 0 else 0)
+            s_ = _tone(hz(note), beat * 0.9, "sine", decay=3.5)
+            s_ = s_ + 0.3 * _tone(hz(note + 12), beat * 0.9, "sine", decay=5)
+            a = i + int(h * beat / 2 * SR)
+            mix[a:a + len(s_)] += 0.3 * s_[: max(0, n - a)]
+        t += beat
+        k += 1
+    mix = mix[: int(SR * seconds)]
+    fade = int(SR * 0.8)
+    mix[-fade:] *= np.linspace(1, 0, fade)
+    mix[:int(SR * 0.3)] *= np.linspace(0, 1, int(SR * 0.3))
+    mix = mix / (np.max(np.abs(mix)) + 1e-9) * 0.6
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((mix * 32767).astype(np.int16).tobytes())
