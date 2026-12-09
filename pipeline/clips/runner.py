@@ -278,6 +278,8 @@ def main(mode="light"):
     if mode == "make" and (_forced() is None or os.getenv("FILMS_CLIPS_KIND")):  # post-only unless a kind is asked for too
         backlog = len(cdb.items_in(con, "ready"))
         n = max(0, min(int(cfg.get("per_run", 1)), int(cfg.get("max_backlog", 4)) - backlog))
+        if os.getenv("FILMS_CLIPS_KIND"):  # a manual sample run always makes one, backlog or not
+            n = max(n, 1)
         steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
     for name, fn in steps:
         try:
