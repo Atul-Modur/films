@@ -74,7 +74,16 @@ clip:
 #   permission.rules: anything the creator requires (credit format, max length, banned topics...)
 # Footage comes ONLY from files the creator (or you) put up for clippers: a public Google Drive folder
 # (needs Drive API enabled on the Google Cloud project) or direct file links. Never YouTube/Twitch rips.
-sources: []
+sources:
+  # Public-domain NASA mission footage on Wikimedia Commons (astronauts falling over, singing, joking on the Moon).
+  # Real talk + real reactions, free to reuse; each file's licence is checked and credited.
+  - id: nasa
+    creator: "NASA (public domain)"
+    permission: {type: free_license, proof: "Wikimedia Commons file pages; only CC0 / public domain / CC BY files are used"}
+    commons_search: ["Apollo 17 EVA", "Apollo 16 EVA", "Apollo 15 EVA", "Apollo lunar surface astronaut", "Apollo 16 Grand Prix"]
+    min_seconds: 120
+    max_seconds: 2700            # whole-file transcription stays quick
+    use_for_story: false
 #  - id: own
 #    creator: "Our gameplay"
 #    credit: ""

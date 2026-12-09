@@ -136,6 +136,8 @@ def _description(item):
         what = "Clip" if src.get("role") == "clip" else "Gameplay"
         how = {"clipping_program": "via their clipping program", "written": "with permission"}.get(perm.get("type"), "")
         d += f"\n\n{what}: {src['credit']} ({how})".replace(" ()", "")
+        if src.get("page"):
+            d += f" {src['page']}"
     if "#shorts" not in d.lower():
         d += "\n\n#shorts"
     return d[:4900]

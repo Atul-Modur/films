@@ -8,7 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CACHE = ROOT / "media" / "clips"
-PERMISSION_TYPES = {"own", "clipping_program", "written"}
+PERMISSION_TYPES = {"own", "clipping_program", "written", "free_license"}
+# free_license: public-domain / CC0 / CC BY video found through Wikimedia Commons' official API (commons_search).
+# The license is checked file by file (stock.OK_LICENSES); author + license go in the description.
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 BLOCKED_HOSTS = ("youtube.com", "youtu.be", "twitch.tv", "tiktok.com", "instagram.com", "kick.com")
 
@@ -20,13 +22,15 @@ def problems(src):
         out.append(f"permission.type must be one of {sorted(PERMISSION_TYPES)}")
     if not str(p.get("proof") or "").strip():
         out.append("permission.proof is empty (link to the clipping program, rules or message)")
-    if not (src.get("drive_folder") or src.get("files")):
-        out.append("no footage: add drive_folder or files")
+    if not (src.get("drive_folder") or src.get("files") or src.get("commons_search")):
+        out.append("no footage: add drive_folder, files or commons_search")
+    if src.get("commons_search") and p.get("type") != "free_license":
+        out.append("commons_search needs permission.type free_license")
     for u in [src.get("drive_folder") or "", *(src.get("files") or [])]:
         if any(h in u for h in BLOCKED_HOSTS):
             out.append(f"{u[:60]}: platform pages can't be downloaded (their terms forbid it); "
                        "use the raw files the creator shares for clippers")
-    if p.get("type") != "own" and not src.get("credit"):
+    if p.get("type") not in ("own", "free_license") and not src.get("credit"):
         out.append("credit is empty (how to credit the creator, e.g. @name)")
     return out
 
@@ -88,7 +92,18 @@ def list_files(src):
         else:
             name = Path(urllib.parse.urlparse(u).path).name or "video.mp4"
             out.append({"name": name, "url": u, "ref": u, "size": 0, "duration": None})
-    return [f for f in out if f["ref"].startswith("drive:") or f["name"].lower().endswith(VIDEO_EXT)]
+    min_s = float(src.get("min_seconds", 120))
+    for q in src.get("commons_search") or []:  # long free-licensed videos (licence checked per file in stock.search)
+        from . import stock
+        try:
+            hits = stock.search("commons", q, n=20)
+        except Exception:
+            continue
+        for h in hits:
+            if min_s <= h.get("duration", 0) <= float(src.get("max_seconds", 3600)) and h["url"]:
+                out.append({"name": h["desc"][:80], "url": h["url"], "ref": h["id"], "size": 0, "duration": h["duration"],
+                            "credit": f"{h['author']} ({h['provider']})", "page": h.get("page"), "commons": True})
+    return [f for f in out if f["ref"].startswith(("drive:", "commons-")) or f["name"].lower().endswith(VIDEO_EXT)]
 
 def fetch(src, f, max_bytes=4_000_000_000):
     """Download one file into the cache (once). Returns its local path."""
@@ -98,7 +113,8 @@ def fetch(src, f, max_bytes=4_000_000_000):
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".part")
-    req = urllib.request.Request(f["url"], headers={"User-Agent": "films-clips/1.0"})
+    from .stock import UA  # Wikimedia asks for a descriptive User-Agent
+    req = urllib.request.Request(f["url"], headers={"User-Agent": UA})
     n = 0
     with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as w:
         while True:

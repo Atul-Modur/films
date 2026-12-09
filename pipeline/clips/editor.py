@@ -56,7 +56,8 @@ def plan(con, cfg, item_id):
               "transcript": " ".join(f"[{w['t']:.1f}] {w['word']}" for w in c["transcript"]) or "(no speech)"}
              for i, c in enumerate(cands)]
     prompt = f"""Channel style (follow it, especially for the title): {cfg.get("style_notes") or "-"}
-Creator: {src.get('creator')}  (credit: {src.get('credit') or 'our own footage'})
+Creator: {src.get('creator')}  (credit: {f.get('credit') or src.get('credit') or 'our own footage'})
+Footage: {f.get('name') or f['ref']}
 Creator's rules: {perm.get('rules') or 'none beyond credit'}
 Finished clip length: {lo}-{hi} seconds. Times in a transcript are seconds from the candidate's start.
 
@@ -104,7 +105,8 @@ cut_start/cut_end are seconds inside the picked candidate; all other times are s
             a, b = s0 - c["start"], s1 - c["start"]
             p["abs_start"], p["abs_end"] = s0, s1
     p["words"] = [{**w, "t": w["t"] - a, "end": w["end"] - a} for w in c["transcript"] if a <= w["t"] < b]
-    info = {"source_id": src["id"], "creator": src.get("creator"), "credit": src.get("credit"), "file": f["ref"],
+    info = {"source_id": src["id"], "creator": src.get("creator"), "credit": f.get("credit") or src.get("credit"),
+            "page": f.get("page"), "file": f["ref"],
             "start": p["abs_start"], "end": p["abs_end"], "permission": perm, "role": "clip"}
     return p, info, path
 
