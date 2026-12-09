@@ -21,6 +21,10 @@ def payoff_first(src, out, start, end, payoff, teaser=2.4, freeze=0.6):
     t0 = max(start, payoff - teaser * 0.6)         # teaser: a little before the payoff, through it
     t1 = min(end, t0 + teaser)
     teaser = t1 - t0
+    # seek the input first: trim filters decode from 0, which on a 3-hour stream takes an hour per clip
+    base = max(0.0, min(start, t0) - 1.0)
+    span = max(end, t1) - base + 0.5
+    start, end, payoff, t0, t1 = (x - base for x in (start, end, payoff, t0, t1))
     norm = f"fps={FPS},scale={vw}:{vh},setsar=1,format=yuv420p"
     fc = [f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,{norm}[tv]",
           f"color=white:s={vw}x{vh}:r={FPS}:d={FLASH},{norm}[fv]",
@@ -39,7 +43,7 @@ def payoff_first(src, out, start, end, payoff, teaser=2.4, freeze=0.6):
         fc += ["[tv][fv][b1v][b2v]concat=n=4:v=1:a=0[v]"]
         maps = ["-map", "[v]"]
     out = Path(out)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-filter_complex", ";".join(fc), *maps,
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{base:.3f}", "-t", f"{span:.3f}", "-i", str(src), "-filter_complex", ";".join(fc), *maps,
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", str(out)],
                    check=True)
     lead = teaser + FLASH
