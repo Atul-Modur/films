@@ -86,7 +86,10 @@ def transcribe(path, start, end):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(end - start), "-i", str(path),
                     "-vn", "-ac", "1", "-ar", "16000", str(wav)], check=True)
     try:
-        segs, _ = _whisper.transcribe(str(wav), word_timestamps=True, vad_filter=True)
+        import wave as _wave  # hand whisper raw samples: its own decoder (PyAV) breaks across av versions
+        with _wave.open(str(wav)) as w:
+            audio = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        segs, _ = _whisper.transcribe(audio, word_timestamps=True, vad_filter=True)
         return [{"t": round(w.start, 2), "end": round(w.end, 2), "word": w.word.strip()}
                 for s in segs for w in (s.words or []) if w.word.strip()]
     finally:
