@@ -267,8 +267,9 @@ jobs:
           mkdir -p review/plain
           F=$(ls -t output/clips/*/video.mp4 2>/dev/null | head -1 || true)
           if [ -n "$F" ]; then cp "$F" review/plain/video.mp4; basename $(dirname "$F") > review/plain/id.txt; fi
-          for V in $(find output/clips -name video.mp4 -mmin -150 2>/dev/null); do   # everything made this run
-            cp "$V" "review/plain/video_$(basename $(dirname "$V")).mp4"
+          # every clips video made in the last 3 hours (state restores reset file times, so ask the database)
+          for I in $(python -c "import sqlite3,time;c=sqlite3.connect('data/clips.db');print(' '.join(str(r[0]) for r in c.execute('SELECT id FROM items WHERE created_at>? AND stage IN (\'ready\',\'live\')',(time.time()-3*3600,))))" 2>/dev/null); do
+            [ -f "output/clips/$I/video.mp4" ] && cp "output/clips/$I/video.mp4" "review/plain/video_$I.mp4"
           done
           cp data/clips_taste.md data/curious_taste.md review/plain/ 2>/dev/null || true
           python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT * FROM refs ORDER BY received DESC')],indent=1))" > review/plain/refs.json 2>/dev/null || true
@@ -280,14 +281,15 @@ jobs:
           openssl pkeyutl -encrypt -pubin -inkey review/pub.pem -pkeyopt rsa_padding_mode:oaep -in review/k -out review/key.enc
           openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -pass file:review/k -in review/plain.tgz -out review/review.enc
           rm review/k review/pub.pem review/plain.tgz
+          split -b 90m -d review/review.enc review/review.enc.part && rm review/review.enc   # GitHub's 100 MB file limit
 
       - name: Push the encrypted review copy (branch review-drop, overwritten each time)
         if: always() && inputs.sample_key != ''
         run: |
-          [ -f review/review.enc ] || exit 0
+          ls review/review.enc.part* >/dev/null 2>&1 || exit 0
           cd review
           git init -q -b review-drop .
-          git -c user.name=films-bot -c user.email=films-bot@users.noreply.github.com add key.enc review.enc
+          git -c user.name=films-bot -c user.email=films-bot@users.noreply.github.com add key.enc review.enc.part*
           git -c user.name=films-bot -c user.email=films-bot@users.noreply.github.com commit -qm "encrypted review copy"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-drop
           echo "review copy pushed"
