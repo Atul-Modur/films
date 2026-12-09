@@ -46,6 +46,9 @@ def make_one(con, cfg):
     if want.startswith("meme:"):  # e.g. meme:split / meme:nostalgic / meme:aesthetic
         os.environ["FILMS_MEME_MOOD"] = want.split(":", 1)[1]
         want = "meme"
+    if want.startswith("game:"):  # e.g. game:little_bro_tnt / game:free_diamonds / game:tnt_tower
+        os.environ["FILMS_GAME_TEMPLATE"] = want.split(":", 1)[1]
+        want = "game"
     if want in ("meme", "story", "clip", "edit", "game"):  # manual runs: make this kind
         kind = want
     item_id = cdb.create(con, kind, stage="planned")

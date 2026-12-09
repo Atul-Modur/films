@@ -139,7 +139,9 @@ def plan(con, cfg, item_id):
     rng = random.Random(item_id * 7919)
     used = [r[0] for r in con.execute("SELECT plan FROM items WHERE kind='game' AND plan IS NOT NULL")]
     counts = {k: sum(f'"template": "{k}"' in (u or "") for u in used) for k in TEMPLATES}
-    name = min(TEMPLATES, key=lambda k: (counts[k], rng.random()))
+    import os
+    name = os.getenv("FILMS_GAME_TEMPLATE") if os.getenv("FILMS_GAME_TEMPLATE") in TEMPLATES else \
+        min(TEMPLATES, key=lambda k: (counts[k], rng.random()))
     doc = TEMPLATES[name].__doc__.strip().replace("\n", " ")
     earlier = [r[0] for r in con.execute("SELECT title FROM items WHERE title IS NOT NULL ORDER BY id DESC LIMIT 30")]
     prompt = f"""Channel style: {cfg.get("style_notes") or "-"}
