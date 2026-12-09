@@ -138,7 +138,8 @@ music:
 
 memes:
   # One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
-  angles: ["AESTHETIC: study / gym / discipline / night-owl motivation, one short line, full screen (mood aesthetic)",
+  angles: ["SPLIT: a normal situation on top, its absurd real-life twin below, red circle + arrow (mood split)",
+           "AESTHETIC: study / gym / discipline / night-owl motivation, one short line, full screen (mood aesthetic)",
            "NOSTALGIA POV with an exact year (2010-2018) and one tiny shared childhood memory (mood nostalgic)",
            "NOSTALGIA: phone games, waiting your turn on the family computer, sibling deals over the console (mood nostalgic)",
            "group projects and the one kid who does nothing", "substitute teacher energy", "Roblox obby / tycoon lore",
@@ -148,7 +149,7 @@ memes:
            "pets that think they're the main character", "teachers who say 'this will be on the test'",
            "gym bros and leg day", "the one friend who always says 'trust me'", "patch notes that nerfed your main",
            "online multiplayer randoms", "late-night snack missions", "homework due at 11:59 PM"]
-  queries: ["studying", "library", "writing notes", "night city", "train window", "running at night", "children playing", "kids running", "rain window", "school bus", "old computer", "arcade", "playground",
+  queries: ["astronaut moon", "Apollo lunar rover", "studying", "library", "writing notes", "night city", "train window", "running at night", "children playing", "kids running", "rain window", "school bus", "old computer", "arcade", "playground",
             "sunset", "dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
             "silent film comedy", "crash test dummy", "rocket launch", "domino", "falling", "trampoline",
             "dancing", "penguin", "horse running", "bicycle trick"]

@@ -39,8 +39,12 @@ def make_one(con, cfg):
     if not mix or sum(mix.values()) <= 0:
         mix = {"story": 1}
     kind = random.choices(list(mix), weights=list(mix.values()))[0]
-    if os.getenv("FILMS_CLIPS_KIND") in ("meme", "story", "clip", "edit"):  # manual runs: make this kind
-        kind = os.environ["FILMS_CLIPS_KIND"]
+    want = (os.getenv("FILMS_CLIPS_KIND") or "").strip().lower()
+    if want.startswith("meme:"):  # e.g. meme:split / meme:nostalgic / meme:aesthetic
+        os.environ["FILMS_MEME_MOOD"] = want.split(":", 1)[1]
+        want = "meme"
+    if want in ("meme", "story", "clip", "edit"):  # manual runs: make this kind
+        kind = want
     item_id = cdb.create(con, kind, stage="planned")
     try:
         if kind == "meme":
