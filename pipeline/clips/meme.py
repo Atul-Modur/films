@@ -85,7 +85,7 @@ def make(con, cfg, item):
     if pop.get("picture") and not str(pop["picture"]).startswith("optional"):
         pic, pc = stock.picture(str(pop["picture"])[:60], work)
         if pc:
-            src = json.loads(item["source"] or "{}")
+            src = json.loads(con.execute("SELECT source FROM items WHERE id=?", (item["id"],)).fetchone()[0] or "{}")
             src.setdefault("stock", []).append(pc)
             cdb.update(con, item["id"], source=src)
     popups = [{"t": max(0.0, min(secs - 1, float(pop.get("t", punch)))), "dur": 1.6, "emoji": pop.get("emoji", ""),
@@ -96,7 +96,12 @@ def make(con, cfg, item):
         sounds, zooms = [], []
     if nost:  # calm: no boom, no punch-in; a soft ding at most
         sounds, zooms = ([{"t": punch, "name": "ding", "vol": 0.3}] if p.get("sound") == "ding" else []), []
-    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31, mood="nostalgic" if nost else "aesthetic" if aes else music.pick(cfg, "meme"))
+    mus, mcred = music.get(cfg, "meme", work / "music.wav", secs, seed=item["id"] * 31,
+                           mood="nostalgic" if nost else "aesthetic" if aes else None)
+    if mcred:  # re-read: the sticker credit may have just been added
+        src = json.loads(con.execute("SELECT source FROM items WHERE id=?", (item["id"],)).fetchone()[0] or "{}")
+        src["music"] = mcred
+        cdb.update(con, item["id"], source=src)
     out = work / "video.mp4"
     top = p.get("caption")
     tw = p.get("twist") or {}

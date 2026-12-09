@@ -162,8 +162,10 @@ def make(con, cfg, item, path):
     caps = render.chunks(words, max_words=3)
     credit = src.get("credit")
     from . import music  # phonk under the clip, low enough that the real reactions stay on top
-    mood = music.pick(cfg, "clip")
-    mus = music.make(work / "music.wav", total, seed=item["id"] * 7, mood=mood) if mood != "none" else None
+    mus, mcred = music.get(cfg, "clip", work / "music.wav", total, seed=item["id"] * 7)
+    if mcred:
+        src["music"] = mcred
+        cdb.update(con, item["id"], source=src)
     out = work / "video.mp4"
     render.render(out, work, video=video, start=start, length=total, framing=p.get("framing", "fit"),
                   zooms=zooms, popups=popups, sounds=sounds, caps=caps, hook=(p.get("hook") or "").upper() or None,

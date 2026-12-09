@@ -135,6 +135,11 @@ jobs:
         run: |
           sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null || true
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
+          # licensed music tracks (encrypted: the repo is public and the licences don't allow sharing the files)
+          if [ -f assets/clips/music.tar.enc ] && [ -n "$STATE_KEY" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:STATE_KEY -in assets/clips/music.tar.enc \
+              | tar -x -C assets/clips && echo "music tracks: $(ls assets/clips/music | grep -vc json)"
+          fi
 
       - name: Cache clips models (voice, speech-to-text)
         if: env.MODE == 'clips'

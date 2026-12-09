@@ -138,6 +138,11 @@ def _description(item):
         d += f"\n\n{what}: {src['credit']} ({how})".replace(" ()", "")
         if src.get("page"):
             d += f" {src['page']}"
+    m = src.get("music") or {}
+    if m.get("title"):
+        d += f"\n\nMusic: {m['title']} by {m.get('artist') or 'unknown'} ({m.get('source') or ''}, {m.get('license') or ''})".replace(" (, )", "")
+        if m.get("page"):
+            d += f" {m['page']}"
     if "#shorts" not in d.lower():
         d += "\n\n#shorts"
     return d[:4900]

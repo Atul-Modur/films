@@ -184,3 +184,50 @@ def pick(cfg, kind, rng=random):
     if isinstance(m, dict):
         return rng.choices(list(m), weights=list(m.values()))[0]
     return m or "phonk"
+
+
+# ---- real tracks (Atul, 2026-12-09: "I want real phonk") ----
+# Licensed tracks live in assets/clips/music/ (decrypted in CI from assets/clips/music.tar.enc, because the
+# repo is public and the licences don't allow redistributing the files). tracks.json lists each one:
+#   [{"file": "drift-phonk.mp3", "title": "Drift Phonk", "artist": "Sub_Clair", "source": "Pixabay",
+#     "page": "https://pixabay.com/music/...", "license": "Pixabay Content License", "moods": ["phonk"]}]
+TRACKS = Path(__file__).resolve().parent.parent.parent / "assets" / "clips" / "music"
+
+def tracks(mood="phonk"):
+    import json
+    f = TRACKS / "tracks.json"
+    if not f.exists():
+        return []
+    return [t for t in json.loads(f.read_text()) if mood in (t.get("moods") or ["phonk"]) and (TRACKS / t["file"]).exists()]
+
+def real(path, seconds, seed=0, mood="phonk"):
+    """Cut `seconds` of a real licensed track (skipping the intro, fading out). Returns (path, credit) or (None, None)."""
+    import subprocess
+    from .moments import duration
+    pool = tracks(mood)
+    if not pool:
+        return None, None
+    rng = random.Random(seed)
+    t = rng.choice(pool)
+    src = TRACKS / t["file"]
+    d = duration(src)[0]
+    start = rng.uniform(min(20.0, d * 0.15), max(min(20.0, d * 0.15), d - seconds - 2)) if d > seconds + 25 else 0.0
+    fade = max(0.0, seconds - 0.8)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.2f}", "-stream_loop", "-1", "-i", str(src),
+                    "-t", f"{seconds:.2f}", "-af", f"afade=t=in:d=0.3,afade=t=out:st={fade:.2f}:d=0.8",
+                    "-ac", "1", "-ar", str(SR), str(path)], check=True)
+    credit = {"title": t.get("title"), "artist": t.get("artist"), "source": t.get("source"),
+              "page": t.get("page"), "license": t.get("license")}
+    return Path(path), credit
+
+def get(cfg, kind, path, seconds, seed=0, rng=random, mood=None):
+    """The music for a video: a real licensed track when the pool has one for this mood (music.real_tracks on),
+    else our generated one. Returns (path or None, credit or None)."""
+    mood = mood or pick(cfg, kind, rng)
+    if mood == "none":
+        return None, None
+    if (cfg.get("music") or {}).get("real_tracks", True):
+        p, c = real(path, seconds, seed, "phonk" if mood == "aesthetic" else mood)
+        if p:
+            return p, c
+    return make(path, seconds, seed, mood=mood), None

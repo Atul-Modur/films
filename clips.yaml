@@ -114,7 +114,8 @@ backgrounds:
 # Background music, all generated from scratch (pipeline/clips/music.py), so no one can claim it.
 # phonk = cowbell + 808 drift-phonk loop (Atul, 2026-12-09); silly = bouncy chiptune; nostalgic memes use music-box.
 music:
-  meme: {phonk: 0.7, silly: 0.3}
+  real_tracks: true             # use licensed tracks from assets/clips/music (tracks.json) when there are any
+  meme: {phonk: 0.85, silly: 0.15}
   story: phonk
   clip: phonk                   # "none" to keep only the clip's own audio
   story_volume: 0.16
