@@ -80,6 +80,8 @@ def transcribe(path, start, end):
             _whisper = WhisperModel("base.en", device="cpu", compute_type="int8")
     except Exception:  # not installed, or the model couldn't download: clip without captions
         return []
+    if not duration(path)[3]:  # silent footage: nothing to transcribe
+        return []
     wav = Path(str(path) + f".{int(start)}.wav")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(end - start), "-i", str(path),
                     "-vn", "-ac", "1", "-ar", "16000", str(wav)], check=True)

@@ -33,12 +33,22 @@ def plan(con, cfg, item_id):
     src = random.choice(ok)
     used_rows = con.execute("SELECT file, start, end FROM used WHERE source_id=?", (src["id"],)).fetchall()
     used_refs = {r["file"] for r in used_rows}
-    f = sources.pick_file(src, used_refs)
-    if not f:
-        cdb.log(con, item_id, "finder", f"source {src['id']}: no video files found", "warn")
+    for _try in range(4):  # free-licensed archives have lots of silent film: we need real talk + reactions
+        f = sources.pick_file(src, used_refs)
+        if not f:
+            cdb.log(con, item_id, "finder", f"source {src['id']}: no video files found", "warn")
+            return None
+        path = sources.fetch(src, f)
+        dur, _, _, has_audio = moments.duration(path)
+        if has_audio or (src.get("permission") or {}).get("type") != "free_license":
+            break
+        used_refs.add(f["ref"])
+        con.execute("INSERT INTO used VALUES (?,?,?,?,?,strftime('%s','now'))", (src["id"], f["ref"], 0, dur, item_id))
+        con.commit()
+        path.unlink(missing_ok=True)
+    else:
+        cdb.log(con, item_id, "finder", f"source {src['id']}: only silent footage found", "warn")
         return None
-    path = sources.fetch(src, f)
-    dur = moments.duration(path)[0]
     if dur > cc.get("max_source_minutes", 240) * 60:
         cdb.log(con, item_id, "finder", f"source {src['id']}: file longer than max_source_minutes, skipped", "warn")
         return None
