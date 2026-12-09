@@ -26,6 +26,14 @@ def _binary():
     return None
 
 
+GAME_DIRS = ["/usr/share/games/minetest/games/minetest_game", "/usr/share/minetest/games/minetest_game",
+             "/usr/share/luanti/games/minetest_game", "/usr/local/share/films/minetest_game"]
+
+
+def _game_dir():
+    return next((d for d in GAME_DIRS if os.path.isfile(os.path.join(d, "game.conf"))), None)
+
+
 def available():
     return bool(_binary() and shutil.which("Xvfb") and shutil.which("ffmpeg"))
 
@@ -60,6 +68,11 @@ def record(scene, out, size=(720, 1280), fps=30, timeout=180):
                     "enable_waving_plants = true\nenable_shaders = false\ntooltip_show_delay = 100000\n"
                     "show_nametag_backgrounds = false\nenable_tnt = true\ntnt_radius = 3\n")
     world = _world(root, scene)
+    game = _game_dir()   # also put the game in the user path: newer engines don't bundle it
+    if game:
+        for d in (".minetest", ".luanti"):
+            (home / d / "games").mkdir(parents=True, exist_ok=True)
+            os.symlink(game, home / d / "games" / "minetest_game")
     display = f":{90 + os.getpid() % 200}"
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{w_}x{h_}x24", "-nolisten", "tcp"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

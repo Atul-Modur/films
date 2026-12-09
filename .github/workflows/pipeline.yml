@@ -142,7 +142,12 @@ jobs:
         run: |
           sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null || true
           # our own gameplay: Minetest (open source) rendered on a virtual screen and recorded
-          sudo apt-get install -y -qq --no-install-recommends minetest xvfb >/dev/null || echo "::warning::minetest didn't install; no gameplay skits"
+          sudo apt-get update -qq >/dev/null || true
+          sudo apt-get install -y -qq --no-install-recommends minetest minetest-data xvfb >/dev/null || echo "::warning::minetest didn't install; no gameplay skits"
+          (command -v minetest || ls /usr/games) | head -3; (minetest --version 2>/dev/null || /usr/games/minetest --version 2>/dev/null) | head -1
+          if ! ls /usr/share/games/minetest/games/minetest_game/game.conf /usr/share/minetest/games/minetest_game/game.conf 2>/dev/null; then
+            sudo git clone -q --depth 1 https://github.com/minetest/minetest_game /usr/local/share/films/minetest_game && echo "minetest_game from GitHub"
+          fi
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
           pip install -q yt-dlp || true   # Twitch clips of allowlisted streamers only (permission in clips.yaml)
           # licensed music tracks (encrypted: the repo is public and the licences don't allow sharing the files)
