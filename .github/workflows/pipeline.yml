@@ -183,6 +183,12 @@ jobs:
         run: |
           if [ "$MODE" = light ]; then export FILMS_AGENTS=publisher,monitor; fi
           if [ "$MODE" = produce ]; then export FILMS_AGENTS=publisher,monitor,scout,writer,producer,reviewer; fi
+          if [ "$MODE" = produce ] || [ "$MODE" = localize ]; then
+            if python -c "import yaml,sys; sys.exit(0 if (yaml.safe_load(open('config.yaml')).get('production') or {}).get('paused') else 1)"; then
+              echo "Curious Minute production is paused (config.yaml production.paused); stats only"
+              export FILMS_AGENTS=monitor
+            fi
+          fi
           if [ "$MODE" = localize ]; then export FILMS_AGENTS=publisher,monitor,researcher,localizer; fi
           if [ "$MODE" = clips ]; then
             python -m pipeline.clips.runner make     # second channel only; Curious Minute isn't touched
