@@ -35,10 +35,11 @@ def make_one(con, cfg):
         mix.pop("clip", None)              # clips need allowlisted footage
     if not stock.available(cfg):
         mix.pop("meme", None)              # memes need stock footage
+        mix.pop("edit", None)
     if not mix or sum(mix.values()) <= 0:
         mix = {"story": 1}
     kind = random.choices(list(mix), weights=list(mix.values()))[0]
-    if os.getenv("FILMS_CLIPS_KIND") in ("meme", "story", "clip"):  # manual runs: make this kind
+    if os.getenv("FILMS_CLIPS_KIND") in ("meme", "story", "clip", "edit"):  # manual runs: make this kind
         kind = os.environ["FILMS_CLIPS_KIND"]
     item_id = cdb.create(con, kind, stage="planned")
     try:
@@ -57,6 +58,23 @@ def make_one(con, cfg):
             set_now("editing the meme (caption bar, music, punchline)", item_id)
             item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
             return _finish(con, item_id, meme.make(con, cfg, item))
+        if kind == "edit":
+            from . import beatedit
+            set_now("planning a phonk edit", item_id)
+            p = beatedit.plan(con, cfg, item_id)
+            if not p:
+                cdb.update(con, item_id, stage="skipped", notes="no edit plan")
+                return
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering")
+            cdb.log(con, item_id, "writer", f"phonk edit: {p.get('theme', '')[:80]!r} / {p.get('text', '')!r}")
+            set_now("cutting the edit on the beat", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            out, src = beatedit.make(con, cfg, item)
+            if not out:
+                cdb.update(con, item_id, stage="skipped", notes="not enough stock clips for the theme")
+                return
+            cdb.update(con, item_id, source=src)
+            return _finish(con, item_id, out)
         if kind == "clip":
             from . import editor
             set_now("finding a funny moment in allowed footage", item_id)

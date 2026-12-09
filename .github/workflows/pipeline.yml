@@ -35,7 +35,7 @@ on:
         type: string
         default: ""
       clips_kind:
-        description: "clips mode only: make this kind (meme, story or clip); empty = the usual mix"
+        description: "clips mode only: make this kind (meme, story, clip or edit); empty = the usual mix"
         type: string
         default: ""
       clips_post:
