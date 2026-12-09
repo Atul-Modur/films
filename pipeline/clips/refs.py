@@ -10,7 +10,8 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-TASTE = ROOT / "data" / "clips_taste.md"
+TASTE = ROOT / "data" / "clips_taste.md"          # Lag Spike Lore brief
+TASTE_MAIN = ROOT / "data" / "curious_taste.md"   # Curious Minute brief (explainer references)
 ALIAS = "curi0usm9nute+tiktok@gmail.com"
 URL_RE = re.compile(r"https?://(?:[\w-]+\.)*(?:tiktok\.com|youtube\.com|youtu\.be)/[^\s<>\"')\]]+", re.I)
 UA = {"User-Agent": "Mozilla/5.0 (compatible; films-pipeline/1.0)"}
@@ -97,6 +98,9 @@ def fetch(con, cfg):
                         (m["id"], "", note, heads.get("subject", ""), received, "", "", "", "note"))
         for u in urls:
             meta = oembed(u)
+            if not meta["author"]:  # TikTok's share sheet puts the creator in the subject: "<name> on TikTok"
+                mm = re.match(r"(.+?) on TikTok", heads.get("subject", ""))
+                meta["author"] = mm.group(1).strip() if mm else ""
             con.execute("INSERT OR IGNORE INTO refs VALUES (?,?,?,?,?,?,?,?,?)",
                         (m["id"], u, note, heads.get("subject", ""), received,
                          meta["title"], meta["author"], meta["thumb"], meta["platform"]))
@@ -113,27 +117,33 @@ def listing(con, n=40):
 
 
 def summarize(con, cfg):
-    """Claude turns the references into a short taste brief that every clips prompt reads."""
+    """Claude sorts the references by channel and writes a short taste brief for each."""
     from .. import llm
     refs = listing(con)
-    lines = [f"- [{r['platform']}] {r['author'] or '?'}: \"{r['title'] or '(no caption)'}\""
+    lines = [f"- [{r['platform']}] {r['author'] or '?'}: \"{(r['title'] or '(no caption)')[:400]}\""
              + (f"  | Atul's note: {r['note']}" if r["note"] else "") + (f"  | subject: {r['subject']}" if r["subject"] else "")
              for r in refs]
-    prompt = f"""Atul runs the Shorts channel Lag Spike Lore (game clips, memes, brainrot stories).
+    prompt = f"""Atul runs two YouTube Shorts channels:
+- Lag Spike Lore: game clips, memes, brainrot stories.
+- Curious Minute: short 3D explainers of how everyday things work.
 He emails videos he likes as references. Here they are, newest first (caption, creator, his note):
 {chr(10).join(lines)}
 
-Write a short taste brief (max 12 bullets) for the writers and editors of the channel:
-what formats, humour, pacing, caption style, sounds and topics these references share, and what
-to copy in spirit (never copy a specific video, character or song). Be concrete; quote his notes
-where they say what he likes. Plain markdown bullets only."""
+Sort each reference to the channel it fits (his note wins if it names one). For each channel with at
+least one reference, write a taste brief (max 10 bullets) for its writers and editors: the formats,
+humour or hook style, pacing, caption style, sounds and topics the references share, and what to
+copy in spirit (never copy a specific video, character or song). Be concrete; quote his notes.
+Reply with JSON only: {{"lag_spike_lore": "markdown bullets or empty", "curious_minute": "markdown bullets or empty"}}"""
     try:
-        brief = llm.ask(prompt, cfg, model_key="clips_writer", timeout=240).strip()
+        raw = llm.ask(prompt, cfg, model_key="clips_writer", timeout=240)
+        j = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
     except Exception:
         return
     TASTE.parent.mkdir(parents=True, exist_ok=True)
-    TASTE.write_text(f"Updated {time.strftime('%Y-%m-%d')} from {len(refs)} references Atul sent.\n{brief}\n",
-                     encoding="utf-8")
+    for path, key in ((TASTE, "lag_spike_lore"), (TASTE_MAIN, "curious_minute")):
+        brief = str(j.get(key) or "").strip()
+        if brief:
+            path.write_text(f"Updated {time.strftime('%Y-%m-%d')} from the videos Atul sent.\n{brief}\n", encoding="utf-8")
 
 
 def taste():
