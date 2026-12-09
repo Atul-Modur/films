@@ -264,6 +264,8 @@ def run(con, cfg, cid, n=None, set_now=lambda *a: None, redo=False):
         try:
             item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
             out = make(con, cfg, item, path)
+            from .lore import _loudnorm  # stream audio is hot (-7 LUFS): -14 like every Short
+            _loudnorm(out)
             con.execute("INSERT INTO used VALUES (?,?,?,?,?,?)", (f"campaign:{cid}", info["file"], a, b, item_id, time.time()))
             con.commit()
             _finish(con, item_id, out)
