@@ -126,7 +126,7 @@ campaigns:
     title_hashtags: ["#IShowSpeed"]
     length_s: [15, 40]
     clips_per_run: 3
-    min_score: 6
+    min_score: 7             # Atul: must be funny by today's standards, kids/teens
     framing: fill            # stream is 16:9: centre crop to the face/action
     music: false             # real stream audio only
     delete_after: true       # the raw file is deleted from the runner after the run

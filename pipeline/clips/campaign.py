@@ -131,9 +131,14 @@ Channel style for titles: {c.get('title_style') or 'casual, hooky, honest'}
 Transcript of the allowed footage (absolute seconds; LOUD = big reaction):
 {shown}
 
-Pick the {n} best DIFFERENT moments for {lo}-{hi} s Shorts. Good: the sponsor surprise/reveal, fans getting a trip,
-the creator's biggest reactions to it, a funny bit that clearly involves the sponsor. Score each 1-10 for a viral
-Short (hook in 2 s, emotion, makes sense alone, sponsor clearly in it). Skip anything under 6. Each clip starts on a
+Pick the {n} FUNNIEST DIFFERENT moments for {lo}-{hi} s Shorts. The audience is kids and teens (10-17) on Shorts and
+TikTok in late 2026: they want chaotic, loud, unhinged-but-wholesome Speed energy (screaming, barking, running,
+backflips, overreacting, roasting chat playfully, absurd misunderstandings, a fan's insane reaction), not ad talk.
+The best clip is a hilarious Speed moment that happens BECAUSE of the sponsor (the trip, the destination, the
+surprise). A dry explanation of the deal is NOT funny: skip it. Score each 1-10 for "would a 14-year-old send this to
+the group chat" (hook in the first 2 s, laugh or shock, makes sense with no context, sponsor clearly in it).
+Skip anything under 7. Hooks and punchlines in current slang kids actually use (not cringe adult-trying-to-be-young;
+no outdated memes); keep them positive. Each clip starts on a
 sentence start and ends on a sentence end, with a payoff (the reaction) at ~70-85% of the cut.
 
 Reply with JSON only:
@@ -150,7 +155,7 @@ payoff_t is seconds from the clip's start."""
     p = parse(llm.ask(prompt, cfg, model_key="clips_editor", system=SYSTEM, timeout=600))
     out = []
     for x in sorted(p.get("clips") or [], key=lambda x: -float(x.get("score", 0))):
-        if float(x.get("score", 0)) < float(c.get("min_score", 6)) or len(out) >= n:
+        if float(x.get("score", 0)) < float(c.get("min_score", 7)) or len(out) >= n:
             continue
         a, b = float(x["start"]), float(x["end"])
         if b - a < 6 or a < c["start_s"] - 1:
