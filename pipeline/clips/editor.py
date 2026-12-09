@@ -175,7 +175,8 @@ def make(con, cfg, item, path):
     render.render(out, work, video=video, start=start, length=total, framing=p.get("framing", "fit"),
                   zooms=zooms, popups=popups, sounds=sounds, caps=caps, hook=(p.get("hook") or "").upper() or None,
                   credit=f"clip: {credit}" if credit else None, emphasis=p.get("emphasis") or [],
-                  music=mus, music_vol=float((cfg.get("music") or {}).get("clip_volume", 0.14)))
+                  music=mus, music_vol=float(p.get("music_vol") or (cfg.get("music") or {}).get("clip_volume", 0.14)),
+                  trim_bottom=float(p.get("trim_bottom") or 0))
     if mus:
         Path(mus).unlink(missing_ok=True)
     if video != path:

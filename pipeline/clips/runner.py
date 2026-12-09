@@ -53,7 +53,8 @@ def make_one(con, cfg):
     if want.startswith("campaign:"):  # e.g. campaign:speed_expedia or campaign:speed_expedia:2 (clips from a campaign's raw file)
         from . import campaign
         parts = want.split(":")
-        campaign.run(con, cfg, parts[1], n=int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else None, set_now=set_now)
+        campaign.run(con, cfg, parts[1], n=int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else None,
+                     set_now=set_now, redo="redo" in parts)
         os.environ["FILMS_CLIPS_KIND"] = "done"  # one campaign batch per run, however many makes were asked for
         return
     if want == "done":

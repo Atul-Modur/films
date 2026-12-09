@@ -100,9 +100,9 @@ brand look bad. You only pick real moments from the transcript; never invent wha
 Captions follow the transcript. Destinations must be exactly what the transcript says; if it's unclear where they're
 going in a moment, don't name a place for it (pick another moment). Fine for teens."""
 
-def plan(con, cfg, c, words, hype, n):
+def plan(con, cfg, c, words, hype, n, redo=False):
     sents = moments.sentences(words)
-    used = con.execute("SELECT start, end FROM used WHERE source_id=?", (f"campaign:{c['id']}",)).fetchall()
+    used = [] if redo else con.execute("SELECT start, end FROM used WHERE source_id=?", (f"campaign:{c['id']}",)).fetchall()
     used = [(r["start"], r["end"]) for r in used]
     must = [m.lower() for m in c.get("must_mention") or []]
     keys = [k.lower() for k in (c.get("keywords") or [])] + must
@@ -151,10 +151,15 @@ Reply with JSON only:
   "title": "under 70 chars, casual, names the brand, true to the clip",
   "hook": "3-7 words ALL CAPS shown on top; must contain {(c.get('must_mention') or ['the brand'])[0].upper()} and the destination if there is one",
   "payoff_t": 12.0, "punchline": "1-3 WORDS shown on the reaction, positive",
+  "zooms": [{{"t": 3.0, "dur": 0.6, "scale": 1.3}}],
+  "sounds": [{{"t": 5.0, "name": "vine_boom|bruh|airhorn|boing|wow|record_stop|whoosh|ding|riser|drum_hit"}}],
   "emphasis": ["words to colour"],
   "description": "1-2 sentences naming the brand and destination accurately, then the required hashtags",
   "tags": ["..."]}}]}}
-payoff_t is seconds from the clip's start."""
+payoff_t, zooms and sounds are seconds from the clip's start. 1-2 zoom punches on the biggest reactions (Speed's
+face or the fan's), 1-3 meme sounds on beats, never over the key words. Hook ideas that fit this audience: mock-epic
+"THE EXPEDIA HONG KONG INCIDENT", "POV: SPEED CALLS YOU WITH $10,000", or the fan's name + destination. No emoji
+in hook/punchline (the font can't draw them)."""
     p = parse(llm.ask(prompt, cfg, model_key="clips_editor", system=SYSTEM, timeout=600))
     out = []
     for x in sorted(p.get("clips") or [], key=lambda x: -float(x.get("score", 0))):
@@ -194,7 +199,8 @@ def _fix_text(c, x):
     x["title"] = t[:100]
     return x
 
-def run(con, cfg, cid, n=None, set_now=lambda *a: None):
+def run(con, cfg, cid, n=None, set_now=lambda *a: None, redo=False):
+    """redo: recut from the whole allowed part (earlier unposted cuts of this campaign are replaced)."""
     from .editor import make
     from .runner import _finish
     c = next((x for x in cfg.get("campaigns") or [] if x.get("id") == cid), None)
@@ -227,15 +233,23 @@ def run(con, cfg, cid, n=None, set_now=lambda *a: None):
         return []
     hype = _hype(path, start, end)
     set_now("picking the sponsor moments")
-    picks = plan(con, cfg, c, words, hype, n)
+    picks = plan(con, cfg, c, words, hype, n, redo=redo)
+    if redo and picks:  # the old unposted cuts are replaced by these
+        con.execute("UPDATE items SET stage='skipped', notes='replaced by a recut' WHERE stage='ready' AND source LIKE ?",
+                    (f'%"campaign": "{cid}"%',))
+        con.commit()
     print(f"campaign {cid}: {len(picks)} clips picked")
     made = []
     for x in picks:
         x = _fix_text(c, x)
         a, b = x["abs_start"], x["abs_end"]
         pay = x.get("payoff_t")
-        p = {**x, "spike": [], "popups": [], "sounds": [], "zooms": [], "framing": c.get("framing", "fill"),
-             "no_music": not c.get("music", False),
+        L = b - a
+        ok_t = lambda xs, k: [z for z in (xs or []) if 0 <= float(z.get("t", -1)) < L][:k]
+        p = {**x, "spike": [], "popups": [], "sounds": [{"vol": 0.5, **z} for z in ok_t(x.get("sounds"), 3)],
+             "zooms": ok_t(x.get("zooms"), 2), "framing": c.get("framing", "fill"),
+             "no_music": not c.get("music", False), "music_vol": c.get("music_volume"),
+             "trim_bottom": c.get("trim_bottom", 0),
              "payoff_t": pay if pay is not None and 2 <= float(pay) <= b - a - 0.5 else None,
              "payoff_sound": "whoosh",
              "words": [{**wd, "word": _clean(wd["word"]), "t": round(wd["t"] - a, 2), "end": round(wd["end"] - a, 2)}

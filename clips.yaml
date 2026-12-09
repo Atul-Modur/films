@@ -128,7 +128,9 @@ campaigns:
     clips_per_run: 3
     min_score: 7             # Atul: must be funny by today's standards, kids/teens
     framing: fill            # stream is 16:9: centre crop to the face/action
-    music: false             # real stream audio only
+    music: true              # licensed phonk (Pixabay) low under the real stream audio (Atul's taste: phonk-led)
+    music_volume: 0.10
+    trim_bottom: 0.08        # crop Speed's stream overlay (social-media logos) off the bottom: only Expedia logos allowed
     delete_after: true       # the raw file is deleted from the runner after the run
 
 # Stock backgrounds for stories and meme clips (until our own gameplay exists). Fetched at run time through

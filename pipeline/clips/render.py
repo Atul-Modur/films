@@ -30,7 +30,16 @@ def chunks(words, max_words=3, gap=0.35):
         cur.append(w)
     if cur:
         out.append(cur)
-    return [{"t": c[0]["t"], "end": c[-1]["end"], "text": " ".join(x["word"] for x in c)} for c in out]
+    return [{"t": c[0]["t"], "end": c[-1]["end"], "text": join_words(x["word"] for x in c)} for c in out]
+
+def join_words(ws):
+    """Whisper splits "$10,000" into "$10" ",000" and "y'all" into "y" "'all": glue those back together."""
+    out = ""
+    for w in ws:
+        if out and not (w[:1] in ",.!?%'’:;" or out.endswith(("$", "#", "@"))):
+            out += " "
+        out += w
+    return out
 
 def write_ass(path, caps, hook=None, label=None, credit=None, total=60.0, emphasis=(), cap_y=1180, top_text=None,
               top_style="Top"):
@@ -144,7 +153,7 @@ def _run(cmd):
 def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=None, keep_source_audio=True,
            zooms=(), popups=(), sounds=(), caps=(), hook=None, label=None, credit=None, emphasis=(),
            generated_bg=False, seed=0, layout="full", top_text=None, music=None, music_vol=0.35,
-           look=None, top_style="Top"):
+           look=None, top_style="Top", trim_bottom=0.0):
     """One ffmpeg pass. video = source file (None + generated_bg = generated background).
     audio = narration WAV (stories). zooms = [{t,dur,scale}]; popups = [{t,dur,emoji,text,pos}];
     sounds = [{t,name,vol}]; caps = [{t,end,text}]."""
@@ -155,11 +164,12 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
     if video:
         _, vw, vh, has_a = duration(video)
         inputs += ["-ss", f"{start:.2f}", "-t", f"{length:.2f}", "-i", str(video)]
+        pre = f"crop=iw:trunc(ih*{1 - trim_bottom:.3f}/2)*2:0:0," if trim_bottom > 0 else ""  # cut a stream overlay off the bottom
         if framing == "fill" or vh >= vw:  # already vertical, or crop the centre to fill the frame
-            fc.append(f"[0:v]scale={W}:{BH}:force_original_aspect_ratio=increase,crop={W}:{BH},setsar=1,fps={FPS}[base]")
+            fc.append(f"[0:v]{pre}scale={W}:{BH}:force_original_aspect_ratio=increase,crop={W}:{BH},setsar=1,fps={FPS}[base]")
         else:  # landscape on a blurred copy of itself, slightly cropped at the sides so it's bigger
             fw = int(W * 1.32) // 2 * 2
-            fc.append(f"[0:v]split[a][b];[a]scale={W}:{BH}:force_original_aspect_ratio=increase,crop={W}:{BH},"
+            fc.append(f"[0:v]{pre}split[a][b];[a]scale={W}:{BH}:force_original_aspect_ratio=increase,crop={W}:{BH},"
                       f"boxblur=24:2,eq=brightness=-0.12,setsar=1[bg];[b]scale={fw}:-2,setsar=1[fg];"
                       f"[bg][fg]overlay=(W-w)/2:(H-h)/2-{0 if meme else 60},fps={FPS}[base]")
     else:
