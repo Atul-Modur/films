@@ -47,6 +47,7 @@ Free stock clips you can use (description from the stock site):
 
 Pick ONE clip and write the meme. Reply with JSON only:
 {{"pick": 0, "why": "one line", "mood": "silly | nostalgic",
+  "send_to": {{"who": "who a viewer sends this to", "they_type": "what they'd type, e.g. 'bro this is you'"}},
   "caption": "the top caption, max 16 words; use \\n for a line break before a 'Me:' style punch",
   "twist": {{"t": 4.0, "text": "optional second caption that replaces the first mid-clip (mini story), or empty"}},
   "start": 0.0, "seconds": 9,
