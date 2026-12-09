@@ -124,7 +124,7 @@ campaigns:
     keywords: ["trip", "travel", "flight", "fly", "vacation", "ticket", "destination", "hotel", "going to"]
     hashtags: ["#IShowSpeed", "#Expedia"]
     title_hashtags: ["#IShowSpeed"]
-    length_s: [15, 40]
+    length_s: [10, 15]       # Atul: short brainrot moments (~13-15 s plain cut)
     clips_per_run: 3
     min_score: 7             # Atul: must be funny by today's standards, kids/teens
     framing: fill            # stream is 16:9: centre crop to the face/action

@@ -131,11 +131,11 @@ Channel style for titles: {c.get('title_style') or 'casual, hooky, honest'}
 Transcript of the allowed footage (absolute seconds; LOUD = big reaction):
 {shown}
 
-Pick the {n} FUNNIEST DIFFERENT moments for {lo}-{hi} s Shorts. The audience is kids and teens (10-17) on Shorts and
-TikTok in late 2026: they want chaotic, loud, unhinged-but-wholesome Speed energy (screaming, barking, running,
-backflips, overreacting, roasting chat playfully, absurd misunderstandings, a fan's insane reaction), not ad talk.
+Pick the {n} FUNNIEST DIFFERENT moments for {lo}-{hi} s Shorts. The audience is 13-15 year olds on Shorts and
+TikTok in late 2026 who love brainrot humour: they want chaotic, loud, unhinged-but-wholesome Speed energy (brainrot moments: screaming, barking, running,
+backflips, random noises, out-of-nowhere chaos, overreacting, roasting chat playfully, absurd misunderstandings, a fan's insane reaction), not ad talk.
 The best clip is a hilarious Speed moment that happens BECAUSE of the sponsor (the trip, the destination, the
-surprise). A dry explanation of the deal is NOT funny: skip it. Score each 1-10 for "would a 14-year-old send this to
+surprise). A dry explanation of the deal is NOT funny: skip it. Score each 1-10 for "would a 13-15 year old send this to
 the group chat" (hook in the first 2 s, laugh or shock, makes sense with no context, sponsor clearly in it).
 Skip anything under 7. Hooks and punchlines in current slang kids actually use (not cringe adult-trying-to-be-young;
 no outdated memes); keep them positive. Each clip starts on a
