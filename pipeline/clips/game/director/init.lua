@@ -52,6 +52,8 @@ minetest.register_entity("director:actor", {
 minetest.register_entity("director:cam", {
   initial_properties = {visual = "sprite", textures = {"blank.png"}, visual_size = {x = 0, y = 0},
     physical = false, pointable = false, static_save = false},
+  on_activate = function(self) self.object:set_armor_groups({immortal = 1}) end,
+  on_blast = function() return false, false, {} end,   -- explosions must never take the camera out
   on_step = function(self, dtime)
     local s = self.shot; if not s then return end
     s.t = math.min(s.t + dtime, s.dur)

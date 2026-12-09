@@ -239,6 +239,8 @@ def make(con, cfg, item):
     render.render(out, work, video=raw, start=0, length=total, framing="fill", keep_source_audio=False,
                   zooms=zooms, sounds=sounds, layout="meme", top_text=top, music=music_path, music_vol=0.6,
                   top_style="Top")
+    from .lore import _loudnorm
+    _loudnorm(out)
     for f in (raw, music_path):
         if f:
             Path(f).unlink(missing_ok=True)

@@ -151,6 +151,15 @@ JSON:
     return p
 
 
+def _loudnorm(path):
+    """Shorts play around -14 LUFS; bring the final mix up to that."""
+    tmp = Path(path).with_suffix(".ln.mp4")
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-c:v", "copy", "-af",
+                        "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", str(tmp)])
+    if r.returncode == 0 and tmp.exists():
+        tmp.replace(path)
+
+
 def _json(s):
     return s[s.index("{"):s.rindex("}") + 1]
 
@@ -222,6 +231,7 @@ def make(con, cfg, item):
                   audio=narr, keep_source_audio=False, sounds=sounds, caps=caps, emphasis=sorted(big),
                   label="fictional story", seed=item["id"], layout="full", top_text=None, music=music_path,
                   music_vol=float((cfg.get("music") or {}).get("story_volume", 0.16)) * 1.6)
+    _loudnorm(out)
     for f in (raw, narr, music_path):
         if f:
             Path(f).unlink(missing_ok=True)
