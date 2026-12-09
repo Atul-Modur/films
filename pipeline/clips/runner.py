@@ -39,6 +39,7 @@ def make_one(con, cfg):
     from . import gameplay
     if not gameplay.available():
         mix.pop("game", None)              # gameplay skits need minetest + Xvfb on the machine
+        mix.pop("lore", None)
     if not mix or sum(mix.values()) <= 0:
         mix = {"story": 1}
     kind = random.choices(list(mix), weights=list(mix.values()))[0]
@@ -49,7 +50,7 @@ def make_one(con, cfg):
     if want.startswith("game:"):  # e.g. game:little_bro_tnt / game:free_diamonds / game:tnt_tower
         os.environ["FILMS_GAME_TEMPLATE"] = want.split(":", 1)[1]
         want = "game"
-    if want in ("meme", "story", "clip", "edit", "game"):  # manual runs: make this kind
+    if want in ("meme", "story", "clip", "edit", "game", "lore"):  # manual runs: make this kind
         kind = want
     item_id = cdb.create(con, kind, stage="planned")
     try:
@@ -68,6 +69,16 @@ def make_one(con, cfg):
             set_now("editing the meme (caption bar, music, punchline)", item_id)
             item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
             return _finish(con, item_id, meme.make(con, cfg, item))
+        if kind == "lore":
+            from . import lore
+            set_now("writing an INCIDENT lore story", item_id)
+            p = lore.write(con, cfg, item_id)
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering")
+            cdb.log(con, item_id, "writer", f"lore: {p.get('title')!r}, {len(p['lines'])} lines, shots "
+                    f"{[l['shot'] for l in p['lines']]}")
+            set_now("narrating, recording the shots, editing", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            return _finish(con, item_id, lore.make(con, cfg, item))
         if kind == "game":
             from . import game
             set_now("writing a gameplay skit", item_id)
@@ -307,7 +318,16 @@ def main(mode="light"):
         n = max(0, min(int(cfg.get("per_run", 1)), int(cfg.get("max_backlog", 4)) - backlog))
         if os.getenv("FILMS_CLIPS_KIND"):  # a manual sample run always makes one, backlog or not
             n = max(n, 1)
-        steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
+        kinds = [k.strip() for k in (os.getenv("FILMS_CLIPS_KIND") or "").split(",") if k.strip()]
+        if len(kinds) > 1:  # a batch, e.g. "lore,lore,game:free_diamonds": one video per entry, in order
+            def batch(c, k):
+                for kind in kinds[:10]:
+                    os.environ["FILMS_CLIPS_KIND"] = kind
+                    os.environ.pop("FILMS_GAME_TEMPLATE", None); os.environ.pop("FILMS_MEME_MOOD", None)
+                    make_one(c, k)
+            steps = [("maker", batch)] + steps
+        else:
+            steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
     for name, fn in steps:
         try:
             fn(con, cfg)

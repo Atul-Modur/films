@@ -267,9 +267,12 @@ jobs:
           mkdir -p review/plain
           F=$(ls -t output/clips/*/video.mp4 2>/dev/null | head -1 || true)
           if [ -n "$F" ]; then cp "$F" review/plain/video.mp4; basename $(dirname "$F") > review/plain/id.txt; fi
+          for V in $(find output/clips -name video.mp4 -mmin -150 2>/dev/null); do   # everything made this run
+            cp "$V" "review/plain/video_$(basename $(dirname "$V")).mp4"
+          done
           cp data/clips_taste.md data/curious_taste.md review/plain/ 2>/dev/null || true
           python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT * FROM refs ORDER BY received DESC')],indent=1))" > review/plain/refs.json 2>/dev/null || true
-          python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;r=c.execute('SELECT id,title,plan,stage FROM items ORDER BY id DESC LIMIT 1').fetchone();print(json.dumps(dict(r),indent=1))" > review/plain/item.json 2>/dev/null || true
+          python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT id,kind,title,plan,stage,notes FROM items ORDER BY id DESC LIMIT 12')],indent=1))" > review/plain/items.json 2>/dev/null || true
           python -c "import sqlite3;c=sqlite3.connect('data/clips.db');[print(*r) for r in c.execute('SELECT item_id,agent,level,substr(message,1,1500) FROM events ORDER BY at DESC LIMIT 15')]" > review/plain/events.txt 2>/dev/null || true
           tar -czf review/plain.tgz -C review plain && rm -rf review/plain
           echo "$SAMPLE_KEY" | base64 -d > review/pub.pem

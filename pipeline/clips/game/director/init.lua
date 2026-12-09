@@ -146,6 +146,23 @@ function DO.camera(e)
 end
 function DO.shake(e) local s = cam:get_luaentity().shot; if s then s.shake = e.amount or 0.15 end end
 function DO.time(e) minetest.set_timeofday(e.value or 0.5) end
+function DO.reset(e)  -- new shot: remove actors, rebuild a clean field, set the time of day
+  for id, o in pairs(actors) do o:remove(); actors[id] = nil end
+  for _, o in ipairs(minetest.get_objects_inside_radius({x = 0, y = 10, z = 0}, 60)) do
+    if not o:is_player() then local l = o:get_luaentity()
+      if l and l.name ~= "director:cam" then o:remove() end end
+  end
+  DO.ground({y = 7, radius = e.radius or 34, node = e.node})
+  if e.time then minetest.set_timeofday(e.time) end
+end
+function DO.crowd(e)  -- a grid of actors all facing -z (towards a camera placed at -z)
+  local n, gap, at = e.n or 5, e.gap or 2, e.at or {0, 8, 4}
+  for i = 0, (e.rows or 3) - 1 do for j = 0, n - 1 do
+    local id = "crowd" .. i .. "_" .. j
+    DO.actor({id = id, at = {at[1] + (j - (n - 1) / 2) * gap, at[2], at[3] + i * gap}, yaw = math.pi,
+      skin = e.skin, immune = true})
+  end end
+end
 function DO.finish() mark("end"); minetest.request_shutdown("done", false, 0) end
 
 local function play(e)
@@ -159,8 +176,19 @@ local function run()
   for _, e in ipairs(scene.events or {}) do  -- the set (t < 0.5) is built right away, in order
     if (e.t or 0) < 0.5 then play(e) end
   end
+  -- events that share a time run in the order written (one timer per time; the engine's timers
+  -- don't keep insertion order)
+  local groups, order = {}, {}
   for _, e in ipairs(scene.events or {}) do
-    if (e.t or 0) >= 0.5 then minetest.after(e.t, function() play(e) end) end
+    local t = e.t or 0
+    if t >= 0.5 then
+      if not groups[t] then groups[t] = {}; table.insert(order, t) end
+      table.insert(groups[t], e)
+    end
+  end
+  for _, t in ipairs(order) do
+    local g = groups[t]
+    minetest.after(t, function() for _, e in ipairs(g) do play(e) end end)
   end
 end
 
