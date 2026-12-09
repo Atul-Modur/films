@@ -148,8 +148,10 @@ jobs:
         if: env.MODE == 'clips'
         uses: actions/cache@v4
         with:
-          path: assets/clips/music
-          key: clips-music-${{ hashFiles('clips.yaml') }}
+          path: |
+            assets/clips/music
+            assets/clips/sfx
+          key: clips-music-${{ hashFiles('clips.yaml', 'pipeline/clips/sfx.py') }}
           restore-keys: clips-music-
 
       - name: Cache clips models (voice, speech-to-text)

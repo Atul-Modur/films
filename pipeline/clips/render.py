@@ -216,7 +216,7 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
         mix.append("[mus]"); n_in += 1
     for i, s in enumerate(sounds):
         try:
-            p = sfx.path(s["name"], work)
+            p = sfx.path(s["name"] if s.get("name") in sfx.ALL else "pop", work)
         except KeyError:
             continue
         inputs += ["-i", str(p)]

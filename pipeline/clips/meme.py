@@ -66,7 +66,7 @@ Pick ONE clip and write the meme. Reply with JSON only:
   "twist": {{"t": 4.0, "text": "optional second caption that replaces the first mid-clip (mini story), or empty"}},
   "start": 0.0, "seconds": 9,
   "punch_t": 2.5,
-  "sound": "boom|record_stop|ding|pop|drum_hit|whoosh",
+  "sound": "vine_boom|bruh|sad_trombone|airhorn|boing|laugh_track|crickets|dun_dun|wow|sigma|fart|damage|record_stop|whoosh|ding|pop|riser|drum_hit (meme sounds: pick the funniest fit)",
   "zoom": true,
   "popup": {{"emoji": "😭", "text": "", "t": 3.0, "picture": "optional 2-3 words for a silly photo sticker, e.g. 'surprised cat'"}},
   "title": "the channel-style title (casual, 😭🙏, #funny #viral + one topic tag)",
