@@ -164,8 +164,23 @@ JSON:
  "why_funny": "one line"}}"""
     p = json.loads(_json(llm.ask(prompt, cfg, model_key="clips_writer", system=SYSTEM, timeout=300)))
     p["template"] = name
-    p["scene"] = TEMPLATES[name](rng, p.get("names") or {})
+    p["scene"] = _clear_shots(TEMPLATES[name](rng, p.get("names") or {}))
     return p
+
+
+def _clear_shots(scene):
+    """No tree right in front of a camera: drop trees within 5 blocks of any camera position."""
+    cams = [e[k] for e in scene["events"] if e["do"] == "camera" for k in ("from", "to") if e.get(k)]
+    for e in scene["events"]:
+        if e["do"] == "trees":
+            e["at"] = [t for t in e["at"] if all((t[0] - c[0]) ** 2 + (t[2] - c[2]) ** 2 > 25 for c in cams)]
+    return scene
+
+
+def _plain(text):
+    """Caption font has no emoji: keep letters, numbers and punctuation only."""
+    import re
+    return re.sub(r"\s+", " ", re.sub(r"[^\u0000-\u024F\u2018-\u201F\u2026]", "", str(text or ""))).strip()
 
 
 def _json(s):
@@ -185,7 +200,7 @@ def make(con, cfg, item):
     caps = p.get("captions") or {}
     top, last = [], None
     for beat in BEATS:
-        txt = str(caps.get(beat) or "").strip()
+        txt = _plain(caps.get(beat))
         t = marks.get(beat)
         if txt and t is not None and txt != last:
             top.append({"t": max(0.0, round(t if beat != "setup" else 0.0, 2)), "text": txt})
