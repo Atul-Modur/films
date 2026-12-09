@@ -252,7 +252,7 @@ def main(mode="light"):
                 "WHERE stage='ready' AND kind='story' AND (source IS NULL OR source='null')")
     con.commit()
     steps = [("publisher", publish), ("monitor", monitor)]
-    if mode == "make" and _forced() is None:
+    if mode == "make" and (_forced() is None or os.getenv("FILMS_CLIPS_KIND")):  # post-only unless a kind is asked for too
         backlog = len(cdb.items_in(con, "ready"))
         n = max(0, min(int(cfg.get("per_run", 1)), int(cfg.get("max_backlog", 4)) - backlog))
         steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
