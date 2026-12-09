@@ -11,9 +11,24 @@ from . import config  # loads .env
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = ROOT / "token.json"
 CHANNEL_TOKENS = {"clips": ROOT / "token_clips.json"}   # other channels' sign-ins: python -m pipeline.auth clips
+GMAIL_TOKEN = ROOT / "token_gmail.json"   # python -m pipeline.auth gmail: read-only inbox, for the +tiktok reference emails
+GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload",
           "https://www.googleapis.com/auth/youtube.readonly",
           "https://www.googleapis.com/auth/yt-analytics.readonly"]
+
+def gmail_credentials(interactive=False):
+    creds = Credentials.from_authorized_user_file(str(GMAIL_TOKEN), GMAIL_SCOPES) if GMAIL_TOKEN.exists() else None
+    if creds and creds.expired and creds.refresh_token:
+        creds.refresh(Request())
+        GMAIL_TOKEN.write_text(creds.to_json())
+    if not creds or not creds.valid:
+        if not interactive:
+            return None
+        secret = ROOT / os.getenv("YOUTUBE_OAUTH_CLIENT_FILE", "client_secret.json")
+        creds = InstalledAppFlow.from_client_secrets_file(str(secret), GMAIL_SCOPES).run_local_server(port=0)
+        GMAIL_TOKEN.write_text(creds.to_json())
+    return creds
 
 def credentials(interactive=False, channel=None):
     token = CHANNEL_TOKENS[channel] if channel else TOKEN
@@ -34,6 +49,12 @@ if __name__ == "__main__":
     import sys
     from googleapiclient.discovery import build
     channel = sys.argv[1] if len(sys.argv) > 1 else None   # e.g. "clips" for the second channel
+    if channel == "gmail":
+        print("Signing in Gmail (read-only): pick the curi0usm9nute account itself, not a brand account.")
+        gm = build("gmail", "v1", credentials=gmail_credentials(interactive=True), cache_discovery=False)
+        print("Gmail signed in:", gm.users().getProfile(userId="me").execute()["emailAddress"], "->", GMAIL_TOKEN.name)
+        print("Now add it to GitHub:  gh secret set GMAIL_TOKEN_JSON -R Atul-Modur/films < token_gmail.json")
+        sys.exit(0)
     if channel:
         print(f"Signing in the '{channel}' channel: pick THAT channel's Google account / brand account.")
     yt = build("youtube", "v3", credentials=credentials(interactive=True, channel=channel), cache_discovery=False)

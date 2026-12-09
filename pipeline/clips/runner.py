@@ -278,6 +278,12 @@ def main(mode="light"):
     con.execute("UPDATE items SET stage='skipped', notes='generated background: not posted' "
                 "WHERE stage='ready' AND kind='story' AND (source IS NULL OR source='null')")
     con.commit()
+    try:  # Atul's emailed TikTok/Shorts references -> data/clips_taste.md (read by every prompt)
+        from . import refs
+        if refs.fetch(con, cfg):
+            cfg = cconfig.load()
+    except Exception:
+        cdb.log(con, None, "refs", traceback.format_exc()[-1500:], "error")
     steps = [("publisher", publish), ("monitor", monitor)]
     if mode == "make" and (_forced() is None or os.getenv("FILMS_CLIPS_KIND")):  # post-only unless a kind is asked for too
         backlog = len(cdb.items_in(con, "ready"))
