@@ -89,7 +89,7 @@ def make(con, cfg, item):
     nost = p.get("mood") == "nostalgic"
     if nost:  # calm: no boom, no punch-in; a soft ding at most
         sounds, zooms = ([{"t": punch, "name": "ding", "vol": 0.3}] if p.get("sound") == "ding" else []), []
-    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31, mood="nostalgic" if nost else "silly")
+    mus = music.make(work / "music.wav", secs, seed=item["id"] * 31, mood="nostalgic" if nost else music.pick(cfg, "meme"))
     out = work / "video.mp4"
     top = p.get("caption")
     tw = p.get("twist") or {}

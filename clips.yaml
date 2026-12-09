@@ -111,6 +111,15 @@ backgrounds:
   cut_seconds: [4, 8]           # each clip shows this long before the next cut
 
 # Relatable meme Shorts: Claude picks a funny clip from these stock searches and writes the caption bar.
+# Background music, all generated from scratch (pipeline/clips/music.py), so no one can claim it.
+# phonk = cowbell + 808 drift-phonk loop (Atul, 2026-12-09); silly = bouncy chiptune; nostalgic memes use music-box.
+music:
+  meme: {phonk: 0.7, silly: 0.3}
+  story: phonk
+  clip: phonk                   # "none" to keep only the clip's own audio
+  story_volume: 0.16
+  clip_volume: 0.14
+
 memes:
   # One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
   angles: ["NOSTALGIA POV with an exact year (2010-2018) and one tiny shared childhood memory (mood nostalgic)",

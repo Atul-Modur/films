@@ -160,11 +160,11 @@ def make(con, cfg, item):
     credit = f"gameplay: {src_info['credit']}" if src_info and src_info.get("credit") else None
     out = work / "video.mp4"
     from . import music
-    mus = music.make(work / "music.wav", total, seed=item["id"])
+    mus = music.make(work / "music.wav", total, seed=item["id"], mood=music.pick(cfg, "story"))
     render.render(out, work, video=bg, start=start, length=total, framing="fill", audio=narr,
                   keep_source_audio=False, zooms=zooms, popups=popups, sounds=sounds, caps=caps,
                   label=label, credit=credit, emphasis=s.get("emphasis") or [], seed=item["id"] * 7919,
-                  layout="meme", top_text=s.get("hook"), music=mus, music_vol=0.13)
+                  layout="meme", top_text=s.get("hook"), music=mus, music_vol=float((cfg.get("music") or {}).get("story_volume", 0.16)))
     mus.unlink(missing_ok=True)
     narr.unlink(missing_ok=True)
     if bg.name == "background.mp4":
