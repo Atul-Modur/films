@@ -127,6 +127,9 @@ def plan(con, cfg, c, words, hype, n):
 Campaign rules (follow ALL): {c.get('rules')}
 Every clip must mention: {', '.join(c.get('must_mention') or [])}. Required hashtags: {' '.join(c.get('hashtags') or [])}.
 Channel style for titles: {c.get('title_style') or 'casual, hooky, honest'}
+Atul's taste, from the reference videos he sent (copy their pacing, hook style and humour; the campaign rules above
+win wherever they clash, e.g. no AI voice, no other logos):
+{(cfg.get('style_notes') or '-')[:6000]}
 
 Transcript of the allowed footage (absolute seconds; LOUD = big reaction):
 {shown}
