@@ -29,10 +29,56 @@ def make_one(con, cfg):
     ok, bad = sources.allowed(cfg)
     for sid, pr in bad.items():
         cdb.log(con, None, "allowlist", f"source '{sid}' not used: {'; '.join(pr)}", "warn")
-    mix = cfg.get("mix") or {"story": 1}
-    kind = "clip" if ok and random.random() < float(mix.get("clip", 0)) / max(1e-9, sum(map(float, mix.values()))) else "story"
+    from . import stock
+    mix = {k: float(v) for k, v in (cfg.get("mix") or {"story": 1}).items()}
+    if not ok:
+        mix.pop("clip", None)              # clips need allowlisted footage
+    if not stock.available(cfg):
+        mix.pop("meme", None)              # memes need stock footage
+        mix.pop("edit", None)
+    if not mix or sum(mix.values()) <= 0:
+        mix = {"story": 1}
+    kind = random.choices(list(mix), weights=list(mix.values()))[0]
+    want = (os.getenv("FILMS_CLIPS_KIND") or "").strip().lower()
+    if want.startswith("meme:"):  # e.g. meme:split / meme:nostalgic / meme:aesthetic
+        os.environ["FILMS_MEME_MOOD"] = want.split(":", 1)[1]
+        want = "meme"
+    if want in ("meme", "story", "clip", "edit"):  # manual runs: make this kind
+        kind = want
     item_id = cdb.create(con, kind, stage="planned")
     try:
+        if kind == "meme":
+            from . import meme
+            set_now("picking a clip and writing the meme", item_id)
+            p = meme.plan(con, cfg, item_id)
+            if not p:
+                cdb.update(con, item_id, stage="skipped", notes="no stock clips found")
+                return
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering",
+                       source={"source_id": "stock", "role": "clip", "stock": [{k: p["clip"].get(k) for k in
+                               ("id", "author", "page", "provider", "license")}],
+                               "permission": {"type": "stock_license", "proof": p["clip"].get("license")}})
+            cdb.log(con, item_id, "writer", f"meme: {p.get('caption', '')[:120]!r} over {p['clip'].get('desc', '')[:60]!r}")
+            set_now("editing the meme (caption bar, music, punchline)", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            return _finish(con, item_id, meme.make(con, cfg, item))
+        if kind == "edit":
+            from . import beatedit
+            set_now("planning a phonk edit", item_id)
+            p = beatedit.plan(con, cfg, item_id)
+            if not p:
+                cdb.update(con, item_id, stage="skipped", notes="no edit plan")
+                return
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering")
+            cdb.log(con, item_id, "writer", f"phonk edit: {p.get('theme', '')[:80]!r} / {p.get('text', '')!r}")
+            set_now("cutting the edit on the beat", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            out, src = beatedit.make(con, cfg, item)
+            if not out:
+                cdb.update(con, item_id, stage="skipped", notes="not enough stock clips for the theme")
+                return
+            cdb.update(con, item_id, source=src)
+            return _finish(con, item_id, out)
         if kind == "clip":
             from . import editor
             set_now("finding a funny moment in allowed footage", item_id)
@@ -52,6 +98,10 @@ def make_one(con, cfg):
                 con.commit()
                 return _finish(con, item_id, out)
         from . import story
+        if not (sources.for_story(cfg) or stock.available(cfg)):
+            cdb.update(con, item_id, stage="skipped", notes="no background footage")
+            cdb.log(con, item_id, "maker", "no story made: no background footage yet (add PEXELS_API_KEY or our own gameplay)", "warn")
+            return
         set_now("writing a story", item_id)
         s = story.write(con, cfg, item_id)
         cdb.update(con, item_id, title=s.get("title"), plan=s, stage="rendering")
@@ -69,7 +119,7 @@ def make_one(con, cfg):
 def _finish(con, item_id, out):
     from .moments import duration
     d, w, h, a = duration(out)
-    if not (8 <= d <= 180 and (w, h) == (1080, 1920) and a):
+    if not (4 <= d <= 180 and (w, h) == (1080, 1920) and a):
         cdb.update(con, item_id, stage="failed")
         cdb.log(con, item_id, "check", f"render looks wrong ({d:.0f}s, {w}x{h}, audio={a})", "error")
         return
@@ -100,10 +150,21 @@ def _description(item):
             d += "\n\n" + note
         if p.get("kind") == "true" and p.get("sources"):
             d += "\n\nSources: " + " | ".join(str(x) for x in p["sources"][:4])
-    if src.get("credit") and perm.get("type") != "own":
+    if src.get("stock"):  # free stock footage: credit the creators anyway
+        names = ", ".join(sorted({f"{c['author']} ({c['provider']})" for c in src["stock"] if c.get("author")}))[:400]
+        if names:
+            d += f"\n\nBackground footage: {names}"
+    elif src.get("credit") and perm.get("type") != "own":
         what = "Clip" if src.get("role") == "clip" else "Gameplay"
         how = {"clipping_program": "via their clipping program", "written": "with permission"}.get(perm.get("type"), "")
         d += f"\n\n{what}: {src['credit']} ({how})".replace(" ()", "")
+        if src.get("page"):
+            d += f" {src['page']}"
+    m = src.get("music") or {}
+    if m.get("title"):
+        d += f"\n\nMusic: {m['title']} by {m.get('artist') or 'unknown'} ({m.get('source') or ''}, {m.get('license') or ''})".replace(" (, )", "")
+        if m.get("page"):
+            d += f" {m['page']}"
     if "#shorts" not in d.lower():
         d += "\n\n#shorts"
     return d[:4900]
@@ -128,10 +189,25 @@ def _right_channel(con, cfg, yt):
                 "not this one. Sign in again with python -m pipeline.auth clips and pick the right channel.", "error")
     return ok
 
+def _forced():
+    """FILMS_CLIPS_POST=<id> (workflow input clips_post): Atul approved this one video, so it posts now even
+    while uploads are paused. Only that item; nothing else is posted on that run."""
+    v = (os.getenv("FILMS_CLIPS_POST") or "").strip().lower().lstrip("c#")
+    return int(v) if v.isdigit() else None
+
 def publish(con, cfg):
-    ready = cdb.items_in(con, "ready")
-    if not ready or not TOKEN.exists() or not _slot_open(con, cfg):
-        return
+    forced = _forced()
+    if forced is not None:
+        ready = [r for r in cdb.items_in(con, "ready") if r["id"] == forced]
+        if not ready:
+            cdb.log(con, forced, "publisher", f"asked to post #{forced} but it is not ready to post", "warn")
+            return
+        if not TOKEN.exists():
+            return
+    else:
+        ready = cdb.items_in(con, "ready")
+        if not ready or not TOKEN.exists() or not _slot_open(con, cfg):
+            return
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
     from .. import auth
@@ -198,11 +274,16 @@ def main(mode="light"):
     cfg = cconfig.load()
     con = cdb.connect()
     con.execute("UPDATE items SET stage='failed' WHERE stage IN ('planned','rendering')")  # cut off last time
+    # Atul (2026-12-08): stories over the generated background must never be posted
+    con.execute("UPDATE items SET stage='skipped', notes='generated background: not posted' "
+                "WHERE stage='ready' AND kind='story' AND (source IS NULL OR source='null')")
     con.commit()
     steps = [("publisher", publish), ("monitor", monitor)]
-    if mode == "make":
+    if mode == "make" and (_forced() is None or os.getenv("FILMS_CLIPS_KIND")):  # post-only unless a kind is asked for too
         backlog = len(cdb.items_in(con, "ready"))
         n = max(0, min(int(cfg.get("per_run", 1)), int(cfg.get("max_backlog", 4)) - backlog))
+        if os.getenv("FILMS_CLIPS_KIND"):  # a manual sample run always makes one, backlog or not
+            n = max(n, 1)
         steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
     for name, fn in steps:
         try:

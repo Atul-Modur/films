@@ -101,8 +101,12 @@ localize:                    # dubbed versions (pipeline/agents/localizer.py), m
   lookback_days: 21          # dub videos published in the last 3 weeks, best performers first
   max_seconds: 175
   title_languages: [es, pt, hi, fr, de, it, ja]   # translated titles/descriptions on every English video (no extra quota)
+# Atul (2026-12-09): "only make the new acc vids for now" -> Curious Minute makes and posts nothing until he
+# says otherwise. production.paused stops produce/localize runs (scout, writer, render, research, dubs).
+production:
+  paused: true
 publish:
-  paused: false              # true = nothing uploads
+  paused: true               # true = nothing uploads (Curious Minute paused 2026-12-09 by Atul)
   privacy: public            # Atul approved public uploads (2026-12-07); the publisher checks what YouTube actually set
   hours: [9, 13, 17]         # upload slot start times (local); a late run still posts that day, one video per slot
 monitor:

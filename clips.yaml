@@ -9,14 +9,15 @@ channel:
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
 # Clips need at least one source below; until then every video is a story.
-mix: {story: 0.5, clip: 0.5}
+mix: {meme: 0.4, story: 0.25, edit: 0.2, clip: 0.15}   # edit = beat-synced phonk edit (Atul ref, 2026-12-09)
 # Atul's reference Shorts (2026-12-08; public titles only): "That one zombie in Minecraft", "Bro's got some
 # explaining to do 😭🙏", "Leave bro alone 😭🙏", "Bro is NOT the hero 😭 🙏". Read by the writer and editor.
 style_notes: |
   Titles: 3-7 casual words reacting to the moment like a friend would, often starting with "Bro" or "That one ...",
   ending with 😭🙏 or 😭 (one emoji pair max), plus #viral #funny (and the game tag, e.g. #roblox #minecraft).
   They name the funny situation, never explain it. Relatable "that one guy / that one mob" energy beats lore dumps.
-  The clip itself is short (10-30 s), the payoff lands fast, and the meme edit is light: one hook, 1-3 reactions.
+  The clip itself is short (12-20 s), the payoff lands fast, and the meme edit is light: one hook, 1-3 reactions.
+  Never end a title with a question, never reuse a title, 3-5 hashtags total. Credit the creator in the description.
 per_run: 1                      # videos made per cloud 'clips' run (3 runs a day)
 max_backlog: 4                  # stop making more while this many wait to upload
 
@@ -29,19 +30,43 @@ publish:
 
 story:
   # Topic lanes for brainrot stories. Writer picks one, never repeats a story it already told.
+  # Atul (2026-12-09): more creative, genuinely interesting; brainrot crossovers with several famous people.
+  # Weight = how often the lane is picked. "crossover" lanes use the cast + premises below.
   lanes:
-    - "real internet mysteries and strange true incidents (told accurately)"
-    - "Roblox myths, lore and hacker legends (say clearly when something is a legend)"
-    - "gaming urban legends and weird glitches that really happened"
-    - "unhinged but harmless fictional stories (labelled as a story)"
+    - {lane: "crossover: famous historical people thrown together into one absurd brainrot story (fiction)", weight: 5}
+    - {lane: "real internet mysteries and strange true incidents (told accurately)", weight: 2}
+    - {lane: "real history so weird it sounds fake, told like gossip (told accurately)", weight: 2}
+    - {lane: "Roblox myths, lore and hacker legends (say clearly when something is a legend)", weight: 1}
+    - {lane: "gaming urban legends and weird glitches that really happened", weight: 1}
+  # Cast for crossovers: historical figures only (long dead, public record). 3-4 are picked at random.
+  cast: [Napoleon, Albert Einstein, Nikola Tesla, Thomas Edison, Cleopatra, Julius Caesar, Isaac Newton,
+         Leonardo da Vinci, Shakespeare, Genghis Khan, Abraham Lincoln, Marie Curie, Beethoven, Mozart,
+         Benjamin Franklin, Joan of Arc, Socrates, Henry VIII, Queen Victoria, Vincent van Gogh,
+         Alexander the Great, Ada Lovelace, Charles Darwin, Houdini, Rasputin, Galileo, Sun Tzu, Archimedes]
+  # Premise seeds: the writer picks one OR invents a better one in the same spirit.
+  premises:
+    - "they're forced into the same Discord group project and one of them does nothing"
+    - "they all join one Roblox server and the server lags at the worst moment"
+    - "a group chat where one person keeps leaving people on read"
+    - "they compete on a cooking show and someone's dish is a war crime against food"
+    - "they share one flat; chore rota drama"
+    - "a reality show elimination with a betrayal twist"
+    - "they're stuck in a lift and have to invent a way out"
+    - "a school sports day where everyone cheats using their own real skill"
+    - "they try to start a YouTube channel together and argue about the thumbnail"
+    - "speed-dating night (wholesome, no romance details) that turns into a debate"
+    - "an escape room where every puzzle is about one of them"
+    - "a fantasy football draft but they draft each other's inventions"
   words: [140, 190]             # ~45-60 seconds at the narrator's pace
   voice: {engine: kokoro, voice: am_puck, speed: 1.18}   # its own voice, not Curious Minute's narrators
 
 clip:
-  length_s: [10, 35]            # length of the finished clip Short
-  candidates: 6                 # loud/hype moments the finder hands to Claude per source video
+  length_s: [12, 20]            # plain cut; the teaser + freeze add ~3 s (guide: 12-20 s, 12-16 best)
+  candidates: 8                 # loud/hype moments the finder hands to Claude per source video
   max_source_minutes: 240       # skip longer source files
   transcribe: true              # faster-whisper (CPU) on candidate moments, so Claude knows what's said
+  full_transcript_max_minutes: 60   # files up to this long are transcribed whole: sentence windows, cut on sentence edges
+  min_score: 6                  # Claude scores each candidate 1-10 for virality; below this the clip is skipped
 
 # ALLOWLIST. Only footage listed here is ever used. Every creator needs a permission record:
 #   permission.type: own (our own recordings) | clipping_program (creator's public clipping program/rules)
@@ -50,7 +75,16 @@ clip:
 #   permission.rules: anything the creator requires (credit format, max length, banned topics...)
 # Footage comes ONLY from files the creator (or you) put up for clippers: a public Google Drive folder
 # (needs Drive API enabled on the Google Cloud project) or direct file links. Never YouTube/Twitch rips.
-sources: []
+sources:
+  # Public-domain NASA mission footage on Wikimedia Commons (astronauts falling over, singing, joking on the Moon).
+  # Real talk + real reactions, free to reuse; each file's licence is checked and credited.
+  - id: nasa
+    creator: "NASA (public domain)"
+    permission: {type: free_license, proof: "Wikimedia Commons file pages; only CC0 / public domain / CC BY files are used"}
+    commons_search: ["Apollo 17 EVA", "Apollo 16 EVA", "Apollo 15 EVA", "Apollo lunar surface astronaut", "Apollo 16 Grand Prix"]
+    min_seconds: 120
+    max_seconds: 2700            # whole-file transcription stays quick
+    use_for_story: false
 #  - id: own
 #    creator: "Our gameplay"
 #    credit: ""
@@ -64,8 +98,64 @@ sources: []
 #    drive_folder: "https://drive.google.com/drive/folders/YYYYYYYY"
 #    files: ["https://example.com/direct-link.mp4"]
 
+# Stock backgrounds for stories and meme clips (until our own gameplay exists). Fetched at run time through
+# official APIs, never scraped; creators and licenses are credited in the description.
+#   Wikimedia Commons (no key needed)  only CC0 / public domain / CC BY files are used (no share-alike, NC or ND).
+#                    Lots of public-domain NASA launches, crash tests, old slapstick films, animals.
+#   Pixabay License  https://pixabay.com/service/license-summary/  free use in videos.   secret: PIXABAY_API_KEY (optional)
+#   Pexels License   https://www.pexels.com/license/  free use in videos.               secret: PEXELS_API_KEY (optional)
+backgrounds:
+  providers: [commons, pixabay, pexels]
+  queries: ["parkour", "skateboarding", "freerunning", "roller coaster", "rocket launch", "domino", "rube goldberg machine",
+            "snowboarding", "mountain bike", "drone flight", "time lapse city", "train cab ride"]
+  cut_seconds: [4, 8]           # each clip shows this long before the next cut
+
+# Relatable meme Shorts: Claude picks a funny clip from these stock searches and writes the caption bar.
+# Background music, all generated from scratch (pipeline/clips/music.py), so no one can claim it.
+# phonk = cowbell + 808 drift-phonk loop (Atul, 2026-12-09); silly = bouncy chiptune; nostalgic memes use music-box.
+music:
+  real_tracks: true             # use the licensed tracks below when they're available, else generated music
+  # Real phonk from Pixabay (Pixabay Content License: free for monetized videos, no attribution required;
+  # we credit anyway). Atul approved these 6 on 2026-12-09. Downloaded once per runner into a cache.
+  tracks:
+    - {title: "Drift Phonk", artist: "Sub_Clair", page: "https://pixabay.com/music/phonk-drift-phonk-607579/",
+       url: "https://cdn.pixabay.com/download/audio/2026/09/21/audio_6f38020d16.mp3"}
+    - {title: "Phonk - Brazilian Phonk", artist: "alex-morgan", page: "https://pixabay.com/music/phonk-phonk-brazilian-phonk-phonk-music-545509/",
+       url: "https://cdn.pixabay.com/download/audio/2026/06/09/audio_b3027d57db.mp3"}
+    - {title: "Hard Phonk", artist: "AbsoluteSound", page: "https://pixabay.com/music/phonk-hard-phonk-phonk-music-529766/",
+       url: "https://cdn.pixabay.com/download/audio/2026/05/05/audio_a8df7ca0ff.mp3"}
+    - {title: "Phonk Aggressive Drift Night", artist: "alex-morgan", page: "https://pixabay.com/music/phonk-phonk-aggressive-drift-night-573644/",
+       url: "https://cdn.pixabay.com/download/audio/2026/07/25/audio_dc9b4de07f.mp3"}
+    - {title: "Gym Phonk", artist: "Kulakovka", page: "https://pixabay.com/music/phonk-gym-phonk-620567/",
+       url: "https://cdn.pixabay.com/download/audio/2026/10/14/audio_3d633891cf.mp3"}
+    - {title: "Drift Phonk Instrumental", artist: "Sub_Clair", page: "https://pixabay.com/music/phonk-drift-phonk-instrumental-633169/",
+       url: "https://cdn.pixabay.com/download/audio/2026/11/07/audio_359bd00632.mp3"}
+  meme: {phonk: 0.85, silly: 0.15}
+  story: phonk
+  clip: phonk                   # "none" to keep only the clip's own audio
+  story_volume: 0.16
+  clip_volume: 0.14
+
+memes:
+  # One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
+  angles: ["SPLIT: a normal situation on top, its absurd real-life twin below, red circle + arrow (mood split)",
+           "AESTHETIC: study / gym / discipline / night-owl motivation, one short line, full screen (mood aesthetic)",
+           "NOSTALGIA POV with an exact year (2010-2018) and one tiny shared childhood memory (mood nostalgic)",
+           "NOSTALGIA: phone games, waiting your turn on the family computer, sibling deals over the console (mood nostalgic)",
+           "group projects and the one kid who does nothing", "substitute teacher energy", "Roblox obby / tycoon lore",
+           "speedrunners and frame-perfect tricks", "Discord server mods and pings", "older sibling vs younger sibling",
+           "PE class and the fitness test", "school cafeteria mystery food", "the group chat at 2 AM",
+           "NPC behaviour in open-world games", "lag and ping excuses", "parents and the wifi password",
+           "pets that think they're the main character", "teachers who say 'this will be on the test'",
+           "gym bros and leg day", "the one friend who always says 'trust me'", "patch notes that nerfed your main",
+           "online multiplayer randoms", "late-night snack missions", "homework due at 11:59 PM"]
+  queries: ["astronaut moon", "Apollo lunar rover", "studying", "library", "writing notes", "night city", "train window", "running at night", "children playing", "kids running", "rain window", "school bus", "old computer", "arcade", "playground",
+            "sunset", "dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
+            "silent film comedy", "crash test dummy", "rocket launch", "domino", "falling", "trampoline",
+            "dancing", "penguin", "horse running", "bicycle trick"]
+
 # Background gameplay for stories: any source with use_for_story: true (default true for 'own').
-# With none, stories use a generated looping visual, so the channel can start before any footage exists.
+# With none of these and no stock key, no stories are made (Atul: never use the generated background).
 
 models:
   clips_writer: claude-sonnet-5-5

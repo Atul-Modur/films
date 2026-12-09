@@ -32,7 +32,8 @@ def chunks(words, max_words=3, gap=0.35):
         out.append(cur)
     return [{"t": c[0]["t"], "end": c[-1]["end"], "text": " ".join(x["word"] for x in c)} for c in out]
 
-def write_ass(path, caps, hook=None, label=None, credit=None, total=60.0, emphasis=(), cap_y=1180):
+def write_ass(path, caps, hook=None, label=None, credit=None, total=60.0, emphasis=(), cap_y=1180, top_text=None,
+              top_style="Top"):
     """caps = [{t,end,text}]. hook = top text for the first seconds. label = small corner tag (e.g. 'fictional story')."""
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -46,6 +47,9 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Cap,Inter Black,92,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,9,4,5,60,60,0,1
 Style: Hook,Inter Black,78,&H0045C8FF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,8,3,8,70,70,190,1
 Style: Small,Inter Black,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,4,0,7,40,40,60,1
+Style: Top,Inter Black,88,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,8,60,60,110,1
+Style: TopW,Inter Black,62,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,3,22,0,2,90,90,1530,1
+Style: Mid,Inter Black,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,1,0,1,0,4,5,120,120,0,1
 Style: Credit,Inter Black,38,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,4,0,2,40,40,150,1
 
 [Events]
@@ -61,7 +65,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             words.append(("{\\c&H0045C8FF&}" if hot else "") + _esc(w.upper()) + ("{\\c&H00FFFFFF&}" if hot else ""))
         pop = "{\\pos(%d,%d)\\fscx72\\fscy72\\t(0,90,\\fscx108\\fscy108)\\t(90,150,\\fscx100\\fscy100)}" % (W // 2, cap_y)
         ev.append(f"Dialogue: 1,{_ass_time(c['t'])},{_ass_time(end)},Cap,,0,0,0,,{pop}{' '.join(words)}")
-    if hook:
+    if top_text:  # meme caption bar (\N = line break). A list [{t, text}] changes the caption over time.
+        steps = top_text if isinstance(top_text, list) else [{"t": 0, "text": top_text}]
+        steps = sorted([x for x in steps if x.get("text")], key=lambda x: float(x.get("t", 0)))
+        for k, x in enumerate(steps):
+            t0 = 0.0 if k == 0 else float(x["t"])
+            t1 = float(steps[k + 1]["t"]) if k + 1 < len(steps) else total
+            ev.append(f"Dialogue: 2,{_ass_time(t0)},{_ass_time(t1)},{top_style},,0,0,0,,"
+                      + ("" if k == 0 else "{\\fscx85\\fscy85\\t(0,100,\\fscx100\\fscy100)}")
+                      + "\\N".join(_esc(y) for y in str(x["text"]).split("\n")))
+    if hook and not top_text:
         ev.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(min(3.2, total))},Hook,,0,0,0,,"
                   "{\\fscx80\\fscy80\\t(0,120,\\fscx100\\fscy100)}" + _esc(hook.upper()))
     if label:
@@ -81,12 +94,26 @@ def _emoji_font(size=109):
                 continue
     return None
 
-def popup_png(path, emoji="", text=""):
-    """A reaction sticker: a big emoji with optional bold meme text under it."""
-    img = Image.new("RGBA", (620, 520), (0, 0, 0, 0))
+def popup_png(path, emoji="", text="", picture=None):
+    """A reaction sticker: a silly picture (white sticker border, slight tilt) or a big emoji, with optional
+    bold meme text under it."""
+    img = Image.new("RGBA", (620, 620), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     ef = _emoji_font()
     y = 10
+    if picture:
+        try:
+            pic = Image.open(picture).convert("RGBA")
+            pic.thumbnail((380, 380))
+            card = Image.new("RGBA", (pic.width + 24, pic.height + 24), (255, 255, 255, 255))
+            card.alpha_composite(pic, (12, 12))
+            card = card.rotate(random.choice([-6, -4, 4, 6]), expand=True, resample=Image.BICUBIC)
+            card.thumbnail((440, 440))
+            img.alpha_composite(card, ((620 - card.width) // 2, y))
+            y += card.height + 6
+            emoji = ""
+        except Exception:
+            pass
     if emoji and ef:
         e = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
         ImageDraw.Draw(e).text((10, 10), emoji, font=ef, embedded_color=True)
@@ -100,11 +127,12 @@ def popup_png(path, emoji="", text=""):
             f = ImageFont.truetype(str(CAPTION_FONT), f.size - 4)
         tw = d.textlength(t, font=f)
         d.text(((620 - tw) / 2, y), t, font=f, fill=(255, 255, 255, 255), stroke_width=8, stroke_fill=(0, 0, 0, 255))
-    img = img.crop(img.getbbox() or (0, 0, 620, 520))
+    img = img.crop(img.getbbox() or (0, 0, 620, 620))
     img.save(path)
     return img.size
 
 POS = {"top": (0.5, 0.31), "center": (0.5, 0.42), "left": (0.27, 0.33), "right": (0.73, 0.33), "bottom": (0.5, 0.75)}
+MEME_TOP, MEME_H = 470, 1210   # meme layout: caption bar above, the clip in a 1080x1210 window, black below
 
 # ---------- the render ----------
 
@@ -115,22 +143,25 @@ def _run(cmd):
 
 def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=None, keep_source_audio=True,
            zooms=(), popups=(), sounds=(), caps=(), hook=None, label=None, credit=None, emphasis=(),
-           generated_bg=False, seed=0):
+           generated_bg=False, seed=0, layout="full", top_text=None, music=None, music_vol=0.35,
+           look=None, top_style="Top"):
     """One ffmpeg pass. video = source file (None + generated_bg = generated background).
     audio = narration WAV (stories). zooms = [{t,dur,scale}]; popups = [{t,dur,emoji,text,pos}];
     sounds = [{t,name,vol}]; caps = [{t,end,text}]."""
     work = Path(work); work.mkdir(parents=True, exist_ok=True)
     inputs, fc = [], []
+    meme = layout == "meme"
+    BH = MEME_H if meme else H
     if video:
         _, vw, vh, has_a = duration(video)
         inputs += ["-ss", f"{start:.2f}", "-t", f"{length:.2f}", "-i", str(video)]
         if framing == "fill" or vh >= vw:  # already vertical, or crop the centre to fill the frame
-            fc.append(f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}[base]")
+            fc.append(f"[0:v]scale={W}:{BH}:force_original_aspect_ratio=increase,crop={W}:{BH},setsar=1,fps={FPS}[base]")
         else:  # landscape on a blurred copy of itself, slightly cropped at the sides so it's bigger
             fw = int(W * 1.32) // 2 * 2
-            fc.append(f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+            fc.append(f"[0:v]split[a][b];[a]scale={W}:{BH}:force_original_aspect_ratio=increase,crop={W}:{BH},"
                       f"boxblur=24:2,eq=brightness=-0.12,setsar=1[bg];[b]scale={fw}:-2,setsar=1[fg];"
-                      f"[bg][fg]overlay=(W-w)/2:(H-h)/2-60,fps={FPS}[base]")
+                      f"[bg][fg]overlay=(W-w)/2:(H-h)/2-{0 if meme else 60},fps={FPS}[base]")
     else:
         has_a = False
         rng = random.Random(seed)
@@ -138,25 +169,36 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
         inputs += ["-f", "lavfi", "-t", f"{length:.2f}", "-i",
                    f"life=s=135x240:mold=10:r={FPS}:ratio=0.09:seed={seed % 100000}:life_color={colors[0]}:"
                    f"death_color={colors[1]}:stitch=1"]
-        fc.append(f"[0:v]scale={W}:{H}:flags=neighbor,hue=h=t*14,format=yuv420p,setsar=1[base]")
+        fc.append(f"[0:v]scale={W}:{BH}:flags=neighbor,hue=h=t*14,format=yuv420p,setsar=1[base]")
     cur = "base"
+    if look == "nostalgic":  # soft, warm, dreamy: like an old phone video remembered
+        fc.append(f"[{cur}]split[n1][n2];[n2]gblur=sigma=14[glow];[n1][glow]blend=all_mode=screen:all_opacity=0.35,"
+                  f"eq=saturation=1.3:contrast=1.04:gamma=1.04,colorbalance=rs=0.05:bs=-0.04,vignette=PI/5[lk]")
+        cur = "lk"
     if zooms:  # snap punch-ins on the whole frame (the meme "zoom" beat)
         z = "+".join(f"{max(0.0, float(x.get('scale', 1.3)) - 1):.3f}*between(it,{float(x['t']):.2f},"
                      f"{float(x['t']) + float(x.get('dur', 0.8)):.2f})" for x in zooms)
-        fc.append(f"[{cur}]zoompan=z='1+{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS}[zm]")
+        fc.append(f"[{cur}]zoompan=z='1+{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{BH}:fps={FPS}[zm]")
         cur = "zm"
+    if meme:  # black canvas: caption bar on top, the clip in the middle
+        fc.append(f"[{cur}]pad={W}:{H}:0:{MEME_TOP}:black[pd]")
+        cur = "pd"
     n_in = 1
     for i, p in enumerate(popups):
         png = work / f"pop{i}.png"
-        pw, ph = popup_png(png, p.get("emoji", ""), p.get("text", ""))
+        pw, ph = popup_png(png, p.get("emoji", ""), p.get("text", ""), p.get("picture"))
         fx, fy = POS.get(p.get("pos", "center"), POS["center"])
+        if meme:  # keep pop-ups inside the clip window
+            fy = (MEME_TOP + fy * MEME_H) / H
         t0, t1 = float(p["t"]), float(p["t"]) + float(p.get("dur", 1.2))
         inputs += ["-i", str(png)]
         fc.append(f"[{cur}][{n_in}:v]overlay={int(fx * W - pw / 2)}:{int(fy * H - ph / 2)}:"
                   f"enable='between(t,{t0:.2f},{t1:.2f})'[p{i}]")
         cur, n_in = f"p{i}", n_in + 1
     ass = work / "captions.ass"
-    write_ass(ass, list(caps), hook=hook, label=label, credit=credit, total=length, emphasis=emphasis)
+    write_ass(ass, list(caps), hook=hook, label=label, credit=credit, total=length, emphasis=emphasis,
+              cap_y=MEME_TOP + int(MEME_H * 0.74) if meme else 1180, top_text=top_text,
+              top_style=top_style)
     fc.append(f"[{cur}]subtitles=filename='{_ff(ass)}':fontsdir='{_ff(FONTS)}',format=yuv420p[vout]")
 
     # audio: source and/or narration, plus effects
@@ -168,6 +210,10 @@ def render(out, work, *, video=None, start=0.0, length, framing="fit", audio=Non
         inputs += ["-i", str(audio)]
         fc.append(f"[{n_in}:a]aresample=44100,volume=1.0[nar]")
         mix.append("[nar]"); n_in += 1
+    if music:
+        inputs += ["-stream_loop", "-1", "-i", str(music)]
+        fc.append(f"[{n_in}:a]aresample=44100,volume={music_vol:.2f},atrim=0:{length:.2f}[mus]")
+        mix.append("[mus]"); n_in += 1
     for i, s in enumerate(sounds):
         try:
             p = sfx.path(s["name"], work)

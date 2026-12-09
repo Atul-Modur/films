@@ -34,6 +34,14 @@ on:
         description: "Optional: video number to approve for upload (e.g. a parked one you like)"
         type: string
         default: ""
+      clips_kind:
+        description: "clips mode only: make this kind (meme, meme:split, meme:nostalgic, meme:aesthetic, story, clip or edit); empty = the usual mix"
+        type: string
+        default: ""
+      clips_post:
+        description: "clips mode only: post this ready video number now (e.g. 5), even while uploads are paused; makes nothing"
+        type: string
+        default: ""
       post_now:
         description: "Post approved/scheduled videos right away instead of waiting for the 3 PM / 7 PM slots (still max 2 a day)"
         type: boolean
@@ -57,6 +65,8 @@ jobs:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
       YOUTUBE_TOKEN_CLIPS_JSON: ${{ secrets.YOUTUBE_TOKEN_CLIPS_JSON }}   # second channel; optional until it exists
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}     # clips channel: free stock backgrounds (optional)
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}   # clips channel: free stock backgrounds (optional)
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       WEB_SYNC_URL: ${{ secrets.WEB_SYNC_URL }}
       SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
@@ -65,6 +75,8 @@ jobs:
       FILMS_MAX_PRODUCE: "1"
       FILMS_APPROVE: ${{ inputs.approve }}
       FILMS_POST_NOW: ${{ inputs.post_now && '1' || '' }}
+      FILMS_CLIPS_KIND: ${{ inputs.clips_kind }}
+      FILMS_CLIPS_POST: ${{ inputs.clips_post }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
@@ -123,6 +135,19 @@ jobs:
         run: |
           sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null || true
           pip install -q faster-whisper || echo "::warning::faster-whisper didn't install; clips get no captions"
+          # licensed music tracks (encrypted: the repo is public and the licences don't allow sharing the files)
+          if [ -f assets/clips/music.tar.enc ] && [ -n "$STATE_KEY" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:STATE_KEY -in assets/clips/music.tar.enc \
+              | tar -x -C assets/clips && echo "music tracks: $(ls assets/clips/music | grep -vc json)"
+          fi
+
+      - name: Cache clips music (licensed tracks, downloaded once)
+        if: env.MODE == 'clips'
+        uses: actions/cache@v4
+        with:
+          path: assets/clips/music
+          key: clips-music-${{ hashFiles('clips.yaml') }}
+          restore-keys: clips-music-
 
       - name: Cache clips models (voice, speech-to-text)
         if: env.MODE == 'clips'
@@ -158,6 +183,12 @@ jobs:
         run: |
           if [ "$MODE" = light ]; then export FILMS_AGENTS=publisher,monitor; fi
           if [ "$MODE" = produce ]; then export FILMS_AGENTS=publisher,monitor,scout,writer,producer,reviewer; fi
+          if [ "$MODE" = produce ] || [ "$MODE" = localize ]; then
+            if python -c "import yaml,sys; sys.exit(0 if (yaml.safe_load(open('config.yaml')).get('production') or {}).get('paused') else 1)"; then
+              echo "Curious Minute production is paused (config.yaml production.paused); stats only"
+              export FILMS_AGENTS=monitor
+            fi
+          fi
           if [ "$MODE" = localize ]; then export FILMS_AGENTS=publisher,monitor,researcher,localizer; fi
           if [ "$MODE" = clips ]; then
             python -m pipeline.clips.runner make     # second channel only; Curious Minute isn't touched
