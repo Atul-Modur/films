@@ -276,6 +276,7 @@ jobs:
           python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT * FROM refs ORDER BY received DESC')],indent=1))" > review/plain/refs.json 2>/dev/null || true
           python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT id,kind,title,plan,stage,notes FROM items ORDER BY id DESC LIMIT 12')],indent=1))" > review/plain/items.json 2>/dev/null || true
           python -c "import sqlite3;c=sqlite3.connect('data/clips.db');[print(*r) for r in c.execute('SELECT item_id,agent,level,substr(message,1,1500) FROM events ORDER BY at DESC LIMIT 15')]" > review/plain/events.txt 2>/dev/null || true
+          python -c "import sqlite3,json;c=sqlite3.connect('data/clips.db');c.row_factory=sqlite3.Row;print(json.dumps([dict(r) for r in c.execute('SELECT i.id,i.kind,i.title,i.youtube_id,i.published_at,m.hours_since_publish,m.views,m.likes,m.comments FROM items i LEFT JOIN metrics m ON m.item_id=i.id AND m.checked_at=(SELECT MAX(checked_at) FROM metrics WHERE item_id=i.id) WHERE i.stage=\'live\' ORDER BY i.id')],indent=1))" > review/plain/performance.json 2>/dev/null || true
           tar -czf review/plain.tgz -C review plain && rm -rf review/plain
           echo "$SAMPLE_KEY" | base64 -d > review/pub.pem
           openssl rand -hex 32 > review/k
