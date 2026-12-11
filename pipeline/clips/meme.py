@@ -35,7 +35,8 @@ bodies; no swearing beyond "bro"/"lowkey"-level slang; fine for 13+."""
 
 def plan(con, cfg, item_id):
     mc = cfg.get("memes") or {}
-    queries = random.sample(mc.get("queries") or ["funny dog"], k=min(4, len(mc.get("queries") or [1])))
+    qs = (mc.get("focus_queries") if os.getenv("FILMS_MEME_MOOD", "") == "focus" else None) or mc.get("queries") or ["funny dog"]
+    queries = random.sample(qs, k=min(5, len(qs)))
     cands = []
     for q in queries:
         for c in stock.find(cfg, q, 10):
@@ -51,7 +52,7 @@ def plan(con, cfg, item_id):
     force = os.getenv("FILMS_MEME_MOOD", "")
     if force:
         angles = [a for a in angles if f"mood {force}" in a] or angles
-    pdf = force == "pdf"  # Atul 2026-12-11: follow the clipping-page guide (PDF) word for word
+    pdf = force in ("pdf", "focus")  # focus = pdf + only the research-backed angles. Atul 2026-12-11: follow the clipping-page guide (PDF) word for word
     if pdf:
         angles = [a for a in angles if "mood nostalgic" not in a and "mood aesthetic" not in a and "mood split" not in a] or angles
     angle = random.choice(angles) + (f" — use mood \"{force}\"" if force and not pdf else "")
@@ -98,6 +99,11 @@ THIS ONE FOLLOWS ATUL'S CLIPPING GUIDE WORD FOR WORD (mood must be "silly"):
 - popup: leave empty (no emoji stickers). "sound": the payoff sound.
 - Send test: you must be able to name who a viewer sends it to. No obvious friend = pick another clip.
 Add "punchline" to the JSON."""
+        if mc.get("research_brief"):
+            prompt += "\n\nRESEARCH BRIEF (copy what works, avoid what flopped):\n" + mc["research_brief"]
+        if force == "focus":  # research-led runs: only the winning angles
+            angle = random.choice([a for a in (mc.get("angles") or []) if a.startswith(("GAME MECHANIC", "SCHOOL POV"))] or [angle])
+            prompt = prompt.replace(prompt.split("\n", 1)[0], f"Niche angle for this one: {angle}", 1)
     p = parse(llm.ask(prompt, cfg, model_key="clips_writer", system=SYSTEM, timeout=300))
     if pdf:
         p.update({"pdf": True, "mood": "silly", "popup": {}, "twist": {}})

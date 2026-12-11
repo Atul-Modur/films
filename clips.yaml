@@ -172,8 +172,24 @@ music:
   clip_volume: 0.14
 
 memes:
-  # One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
-  angles: ["SPLIT: a normal situation on top, its absurd real-life twin below, red circle + arrow (mood split)",
+  # Research brief (2026-12-11, Atul: "research what does good and copy that"). Read by the 'pdf' meme mode.
+  research_brief: |
+    OUR OWN NUMBERS (Lag Spike Lore, all ~0.7-1.2K views): best like rate = "Bro that one TNT block" (1.4%,
+    giant real explosion + a game everyone knows), then "the mile run lap one kid" (0.7%, astronaut bunny-hopping +
+    a school memory everyone had). Worst = "chicken mains got nerfed" (0.2%): niche gamer jargon ("i-frames") over
+    calm footage. So: SPECTACULAR or absurd real footage that you can't parse in the first half-second, plus a
+    caption EVERY 13-15 year old instantly gets (Minecraft/Roblox/Fortnite-style moments, school, siblings, parents,
+    PE, homework, group chats, Wi-Fi). No niche jargon.
+    WHAT'S WINNING IN SHORTS NOW: under 20 s (videos under 30 s take ~78% of views in a 469-video brainrot sample;
+    under 20 s did ~67% better), absurd visual first frame, mock-serious tone about something dumb, loop-friendly
+    hard cut, gaming references beat general memes (8.7M vs 3.2M avg in that sample).
+    COPY: TNT-style "game thing in real life" (real footage that looks like a game mechanic: explosions, rockets,
+    domino chains, crash tests, collapses, animals doing glitches) and relatable-school POVs over absurd footage.
+  angles: ["GAME MECHANIC IN REAL LIFE: real footage that looks exactly like a Minecraft/Roblox/Fortnite thing (TNT, respawn, lag, glitch, physics bug)",
+           "GAME MECHANIC IN REAL LIFE: the item/mob/move everyone knows, shown by absurd real footage (rockets, crash tests, animals)",
+           "SCHOOL POV over absurd footage: PE, group projects, homework, teacher energy, the kid everyone knows",
+           # (older angles) One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
+           "SPLIT: a normal situation on top, its absurd real-life twin below, red circle + arrow (mood split)",
            "AESTHETIC: study / gym / discipline / night-owl motivation, one short line, full screen (mood aesthetic)",
            "NOSTALGIA POV with an exact year (2010-2018) and one tiny shared childhood memory (mood nostalgic)",
            "NOSTALGIA: phone games, waiting your turn on the family computer, sibling deals over the console (mood nostalgic)",
@@ -184,6 +200,9 @@ memes:
            "pets that think they're the main character", "teachers who say 'this will be on the test'",
            "gym bros and leg day", "the one friend who always says 'trust me'", "patch notes that nerfed your main",
            "online multiplayer randoms", "late-night snack missions", "homework due at 11:59 PM"]
+  focus_queries: ["building demolition", "chimney demolition", "rocket launch", "Saturn V launch", "crash test", "crash test dummy",
+                  "domino", "rube goldberg machine", "astronaut moon", "astronaut weightless", "zero gravity", "avalanche",
+                  "fireworks", "lightning", "tornado", "car crash test", "slapstick", "cat jumping", "goat jumping", "parkour"]
   queries: ["astronaut moon", "Apollo lunar rover", "studying", "library", "writing notes", "night city", "train window", "running at night", "children playing", "kids running", "rain window", "school bus", "old computer", "arcade", "playground",
             "sunset", "dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
             "silent film comedy", "crash test dummy", "rocket launch", "domino", "falling", "trampoline",
