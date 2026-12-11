@@ -185,7 +185,14 @@ def _description(item):
             d += "\n\n" + note
         if p.get("kind") == "true" and p.get("sources"):
             d += "\n\nSources: " + " | ".join(str(x) for x in p["sources"][:4])
-    if src.get("stock"):  # free stock footage: credit the creators anyway
+    if p.get("pdf") and src.get("stock"):  # guide template: the Credit line names the real author + licence
+        c0 = src["stock"][0]
+        line = f"Credit: {c0.get('author') or 'unknown'} ({c0.get('provider') or c0.get('license') or ''})".replace(" ()", "")
+        if c0.get("page"):
+            line += f" {c0['page']}"
+        import re as _re
+        d = _re.sub(r"(?im)^credit:.*$", line, d) if _re.search(r"(?im)^credit:", d) else d + "\n\n" + line
+    elif src.get("stock"):  # free stock footage: credit the creators anyway
         names = ", ".join(sorted({f"{c['author']} ({c['provider']})" for c in src["stock"] if c.get("author")}))[:400]
         if names:
             d += f"\n\nBackground footage: {names}"
