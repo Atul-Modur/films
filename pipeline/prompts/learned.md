@@ -1,58 +1,59 @@
-# Curious Minute: learned playbook v2 (2026-12-08)
+# Curious Minute: learned playbook v3 (2026-12-12)
 
 Written automatically by the research agent from public metadata of well-performing explainer
 videos and from our own videos' results. No other channel's footage is used or stored.
 
 ## Topics and angles
 
-- Atul's picks come first. Choose a SPECIFIC, slightly weird question about one concrete named thing (a file name, a unit, a pile, a grid event). Avoid generic 'how X works' topics.
-- Aim for about half of topics to ride this month's news (AI chips and data centres, space missions, prizes, app changes). Explain the physical mechanism behind the headline.
-- Every topic needs one huge number or a versus (a trillion times, 90 nm vs 22 nm, 68%) that can be shown as a big on-screen counter.
-- Mechanism cutaways of familiar objects (sewing machine, lighter, firework shell, pump, transmission) get views at very short lengths. Use them as quick fillers, but keep our main lane on weird-why questions.
-- Build-it-up 'one problem at a time' stories (shelter, watch, bridge, basement) keep winning at 55-70 s. Run one per week.
-- Topic travels, not channel size. Small channels reached 20x-100x, so don't wait for authority.
-- Keep local-language questions as a dub lane.
-- Sample is still tiny (3 videos with views, all under 30). Outside patterns and Atul's picks rule until we have 10 or more videos with 72 h data.
+- Atul's picks stay first: a specific, slightly weird question about one named concrete thing (a file name, a unit, a pile, a grid event).
+- Our only two breakouts so far were scale-and-versus questions about familiar objects (9V vs AAs, grains in a bottle). Make most topics a physical size or energy comparison on an object people own.
+- Body, birth and 'what's inside' topics are popular among the references. Use them only where we can show a labelled cutaway, e.g. a belly button, a nose running when you cry, or a stethoscope.
+- Short mechanism cutaways of one object (sewing stitch, lighter spark, firework shell) do well at 8-25 s. Make 1 in 4 videos one of these as a quick filler.
+- Engineering 'fatal flaw' stories (why pipelines zigzag, why potholes return) work. Use 'the obvious fix backfires' as a topic shape.
+- News topics only count when the headline holds a number we can compare. Skip news with no physical mechanism to show. Our two news videos got almost no views.
+- Hawk-Eye in four languages got 1-108 views, so dubbing a weak topic doesn't help. Dub only topics that have already worked in English.
+- Sample is small: 10 videos, 2 breakouts. Outside patterns and Atul's picks still outrank our data, but our two winners show the direction.
 
 ## Hooks, scripts and pacing
 
-- Hook in the first 2 s: state the weird question or a claim containing the number, 8-12 words. No definitions and no 'Today we'll...'.
-- Title is the question in plain words, naming the exact thing, under 60 characters. Example shape: 'Why can't you name a folder CON?'.
-- Length 45-70 s, 120-180 words. Our 176-258-word scripts run long, so cut each to one idea per sentence.
-- Structure: question, the surprising answer in one line, then problem, fix, new problem. Re-hook at about 20 s and again at about 40 s with a mini-twist.
-- One huge number, spoken and shown big on screen within the first 5 s.
-- For news topics, name the news in line 1 and give the mechanism behind it within 10 s.
-- End with a payoff that answers the title question, and make the last line echo the first so the video loops.
-- Keep each scene to one short caption-sized sentence of 8-14 words.
+- Hook in the first 2 s, 8-12 words: state the strange question or a claim holding the number ('This battery is bigger, yet holds less').
+- The title is the plain question naming the exact thing, under 60 characters, with the number or versus in it when there is one. Our two winners both had one.
+- Length: 30-60 s and 100-160 words. The best references are 20-35 s. Our 60 s+ scripts of 200+ words lose people mid-way.
+- Structure: question, one-line surprising answer, then one fix per scene, with a mini-twist at about 15 s and again at about 30 s.
+- Use a 'before to after' or 'X vs Y' number in line 1, and repeat it in the last line.
+- One idea per scene, 8-12 words per caption.
+- Write a 'because' payoff that answers the title, and make the last line echo the first so it loops.
+- Add a quick 'fatal flaw / the catch' beat before the answer, because it gives a reason to keep watching.
 
 ## Visual direction
 
-- Frame 1 is the finished object or the scene's key subject, big and centred. Cut it open, or cross-section it, within 3 s.
-- Build a vertical cross-section stack where possible (layers, floors, pipes), with labelled parts. Cross-sections perform well.
-- Keep a bright, simple, saturated palette against a clean background. One colour per role (flow, force, hazard).
-- Show motion all the time: flowing streams, rotating gears, arrows. Cut or move the camera every 2-3 s and never hold one view more than 4 s.
-- Show scale or the number as a visible counter or a push-in zoom. Put the big number on screen in a bold box.
-- For versus topics, show both objects side by side in one frame with labels, then animate them in turn.
-- Use a crowd or stylised figure for tension ('can they get in?') in 1-2 scenes only.
-- Captions are big and sit in a lower box, with 1-2 keywords in yellow. Keep the action in the middle third, clear of the captions.
+- Frame 1 is the finished object or its cutaway, large and centred on a clean, simple background. Open the cross-section within 3 s.
+- Use a vertical cutaway with one label pill per part (like 'Black Powder'). Show only one new label at a time.
+- Colour-code the flows: one colour for thread, current or fluid, one for force, one for the problem. Keep the palette bright and saturated.
+- Always show motion in the middle third: parts moving, particles flowing, arrows. Change the camera or cut every 2-3 s, with push-ins on the key part.
+- Show a 'from X to Y' counter or a growing bar (0 cm to 10 cm style) when the topic has a range.
+- For versus topics, place both objects side by side with labels, then animate each in turn.
+- Add a bold two-word flash headline ('FATAL FLAW') at the problem beat.
+- Use a stylised person only when needed for scale or tension, in 1-2 scenes. Keep captions in the lower box with 1-2 yellow keywords.
 
 ## Covers
 
-- Write 2-6 words of huge bold text that state the question or the claim. Put 1-2 words in a contrast colour (yellow, red or a cyan box).
-- Use ONE clear subject behind the text: the object cut open, a diagram, or a crowd. No clutter.
-- Cover options to test: a number or versus ('90 nm vs 22 nm', 'x100?'), a question ('CON?') or a tension phrase ('Can't get in?!').
-- Stack the text in two or three lines, with the huge number or key word in yellow on its own line. Add a small subtitle line only if it adds a fact.
-- Keep the text in the top or bottom thirds with the subject in the middle. Use at most 2 colours plus white.
-- Put the cover's number or question in the first 3 s of the video as well, so the video matches the cover.
-- Our recent covers ('Flip it. Still knows.', '4 men. 570 lb.') use plain, vague wording. Make the next ones name the thing or put a number in the cover.
+- Use 2-6 words of huge bold text that state the question or the claim, with 1-2 words in a contrast colour (yellow, red, or a cyan box).
+- Put ONE clear subject behind the text: a cutaway object, a body part in X-ray, or a diagram. Keep it close and large.
+- The best cover wording is a number or a before-to-after range ('0 cm to 10 cm?'), or a claim word ('FATAL FLAW'). Name the thing and don't use vague phrases like 'Flip it. Still knows.'.
+- Put the text in the top or bottom third with the subject in the middle. Use at most two colours plus white.
+- Add a glow ring or an arrow on the key part, e.g. a red arrow or a teal ring.
+- The first 3 s of the video should repeat the cover's number or question, so the cover matches the video.
+- Test a versus cover that puts both objects in one frame with a big 'vs' number, because our versus titles are our best performers.
 
 ## Experiments this round
 
-- For the next 3 videos, write the title and cover as a specific weird question about a named thing and keep the script under 180 words, then compare 72 h views against videos 5-11.
-- For the next 2 news-led videos, put one huge number or versus on both the cover and the first 3 s, and compare 72 h views against our non-news videos.
-- Cut each video open or cross-section it in the first 3 s, with a visible on-screen counter, and compare 3-second retention against videos 1-3.
+- For the next 3 videos, make each a numeric versus about a household object (title and cover both holding the number) with a script under 160 words, and compare 72 h views against videos 5-11.
+- For the next 2 videos, put a short bold flash headline ('THE CATCH') and a coloured arrow or ring on the key part in the first 3 s, and compare 3-second retention against videos 1-3.
+- Make one 20-30 s single-object cutaway with no story, and compare its views and average viewed % against our 60 s videos.
 
 ## Changelog
 
+- v3 (2026-12-12): v3 keeps the v2 direction and adds what this round's references show. Cutaways and cross-sections with one short label work at 20-35 s, and a cover or first frame with a 'before to after' number or a claim word works. It also adds a first look at our data: only video 6 (1,281 views) and video 7 (270 views) have broken out.
 - v2 (2026-12-08): v2 adds Atul's chosen direction: specific, slightly weird questions, news hooks, and one huge number or versus on the cover. It keeps the cutaway visuals and the build-it-up structure, and tightens the cover and first-frame rules using this round's thumbnails.
 - v1 (2026-12-07): First playbook (v0 had none). It is built from patterns across the outperforming references plus the thumbnails. Our three videos are under 20 hours old, so no results are in yet.
