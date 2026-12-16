@@ -36,6 +36,10 @@ def make_one(con, cfg):
     if not stock.available(cfg):
         mix.pop("meme", None)              # memes need stock footage
         mix.pop("edit", None)
+    from . import gameplay
+    if not gameplay.available():
+        mix.pop("game", None)              # gameplay skits need minetest + Xvfb on the machine
+        mix.pop("lore", None)
     if not mix or sum(mix.values()) <= 0:
         mix = {"story": 1}
     kind = random.choices(list(mix), weights=list(mix.values()))[0]
@@ -43,7 +47,19 @@ def make_one(con, cfg):
     if want.startswith("meme:"):  # e.g. meme:split / meme:nostalgic / meme:aesthetic
         os.environ["FILMS_MEME_MOOD"] = want.split(":", 1)[1]
         want = "meme"
-    if want in ("meme", "story", "clip", "edit"):  # manual runs: make this kind
+    if want.startswith("game:"):  # e.g. game:little_bro_tnt / game:free_diamonds / game:tnt_tower
+        os.environ["FILMS_GAME_TEMPLATE"] = want.split(":", 1)[1]
+        want = "game"
+    if want.startswith("campaign:"):  # e.g. campaign:speed_expedia or campaign:speed_expedia:2 (clips from a campaign's raw file)
+        from . import campaign
+        parts = want.split(":")
+        campaign.run(con, cfg, parts[1], n=int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else None,
+                     set_now=set_now, redo="redo" in parts)
+        os.environ["FILMS_CLIPS_KIND"] = "done"  # one campaign batch per run, however many makes were asked for
+        return
+    if want == "done":
+        return
+    if want in ("meme", "story", "clip", "edit", "game", "lore"):  # manual runs: make this kind
         kind = want
     item_id = cdb.create(con, kind, stage="planned")
     try:
@@ -62,6 +78,25 @@ def make_one(con, cfg):
             set_now("editing the meme (caption bar, music, punchline)", item_id)
             item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
             return _finish(con, item_id, meme.make(con, cfg, item))
+        if kind == "lore":
+            from . import lore
+            set_now("writing an INCIDENT lore story", item_id)
+            p = lore.write(con, cfg, item_id)
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering")
+            cdb.log(con, item_id, "writer", f"lore: {p.get('title')!r}, {len(p['lines'])} lines, shots "
+                    f"{[l['shot'] for l in p['lines']]}")
+            set_now("narrating, recording the shots, editing", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            return _finish(con, item_id, lore.make(con, cfg, item))
+        if kind == "game":
+            from . import game
+            set_now("writing a gameplay skit", item_id)
+            p = game.plan(con, cfg, item_id)
+            cdb.update(con, item_id, title=p.get("title"), plan=p, stage="rendering")
+            cdb.log(con, item_id, "writer", f"skit {p['template']}: {json.dumps(p.get('captions'))[:200]}")
+            set_now("recording the gameplay and editing it", item_id)
+            item = con.execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+            return _finish(con, item_id, game.make(con, cfg, item))
         if kind == "edit":
             from . import beatedit
             set_now("planning a phonk edit", item_id)
@@ -150,7 +185,14 @@ def _description(item):
             d += "\n\n" + note
         if p.get("kind") == "true" and p.get("sources"):
             d += "\n\nSources: " + " | ".join(str(x) for x in p["sources"][:4])
-    if src.get("stock"):  # free stock footage: credit the creators anyway
+    if p.get("pdf") and src.get("stock"):  # guide template: the Credit line names the real author + licence
+        c0 = src["stock"][0]
+        line = f"Credit: {c0.get('author') or 'unknown'} ({c0.get('provider') or c0.get('license') or ''})".replace(" ()", "")
+        if c0.get("page"):
+            line += f" {c0['page']}"
+        import re as _re
+        d = _re.sub(r"(?im)^credit:.*$", line, d) if _re.search(r"(?im)^credit:", d) else d + "\n\n" + line
+    elif src.get("stock"):  # free stock footage: credit the creators anyway
         names = ", ".join(sorted({f"{c['author']} ({c['provider']})" for c in src["stock"] if c.get("author")}))[:400]
         if names:
             d += f"\n\nBackground footage: {names}"
@@ -160,6 +202,8 @@ def _description(item):
         d += f"\n\n{what}: {src['credit']} ({how})".replace(" ()", "")
         if src.get("page"):
             d += f" {src['page']}"
+    if src.get("license_note"):  # our own recorded gameplay (CC BY-SA game media)
+        d += "\n\n" + src["license_note"]
     m = src.get("music") or {}
     if m.get("title"):
         d += f"\n\nMusic: {m['title']} by {m.get('artist') or 'unknown'} ({m.get('source') or ''}, {m.get('license') or ''})".replace(" (, )", "")
@@ -278,13 +322,28 @@ def main(mode="light"):
     con.execute("UPDATE items SET stage='skipped', notes='generated background: not posted' "
                 "WHERE stage='ready' AND kind='story' AND (source IS NULL OR source='null')")
     con.commit()
+    try:  # Atul's emailed TikTok/Shorts references -> data/clips_taste.md (read by every prompt)
+        from . import refs
+        if refs.fetch(con, cfg):
+            cfg = cconfig.load()
+    except Exception:
+        cdb.log(con, None, "refs", traceback.format_exc()[-1500:], "error")
     steps = [("publisher", publish), ("monitor", monitor)]
     if mode == "make" and (_forced() is None or os.getenv("FILMS_CLIPS_KIND")):  # post-only unless a kind is asked for too
         backlog = len(cdb.items_in(con, "ready"))
         n = max(0, min(int(cfg.get("per_run", 1)), int(cfg.get("max_backlog", 4)) - backlog))
         if os.getenv("FILMS_CLIPS_KIND"):  # a manual sample run always makes one, backlog or not
             n = max(n, 1)
-        steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
+        kinds = [k.strip() for k in (os.getenv("FILMS_CLIPS_KIND") or "").split(",") if k.strip()]
+        if len(kinds) > 1:  # a batch, e.g. "lore,lore,game:free_diamonds": one video per entry, in order
+            def batch(c, k):
+                for kind in kinds[:10]:
+                    os.environ["FILMS_CLIPS_KIND"] = kind
+                    os.environ.pop("FILMS_GAME_TEMPLATE", None); os.environ.pop("FILMS_MEME_MOOD", None)
+                    make_one(c, k)
+            steps = [("maker", batch)] + steps
+        else:
+            steps = [("maker", lambda c, k: [make_one(c, k) for _ in range(n)])] + steps
     for name, fn in steps:
         try:
             fn(con, cfg)

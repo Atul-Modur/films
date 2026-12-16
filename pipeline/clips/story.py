@@ -22,7 +22,8 @@ Rules:
 - Silly pictures: 1-3 beats can show a silly picture sticker instead of an emoji ("picture": 2-3 search words
   for a free photo, e.g. "surprised cat", "goat screaming", "confused dog", "potato").
 - Meme beats: mark 2-4 moments for a reaction pop-up (an emoji, optional 1-3 word meme text) and a sound
-  effect (boom, whoosh, ding, pop, riser, record_stop, drum_hit). Use them where a viewer would react.
+  effect (meme sounds: vine_boom, bruh, sad_trombone, airhorn, boing, laugh_track, crickets, dun_dun, wow, sigma,
+  damage, record_stop, whoosh, ding, pop, riser, drum_hit). Use them where a viewer would react.
 GENUINELY INTERESTING (Atul's main ask): every story must contain at least two real, surprising, checkable facts
 woven into the plot (e.g. Napoleon really was mobbed by rabbits at a hunt, Tesla really fell in love with a pigeon,
 Ben Franklin really proposed the turkey jokes, Einstein really turned down being president of Israel). Search the

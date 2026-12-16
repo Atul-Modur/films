@@ -35,7 +35,8 @@ bodies; no swearing beyond "bro"/"lowkey"-level slang; fine for 13+."""
 
 def plan(con, cfg, item_id):
     mc = cfg.get("memes") or {}
-    queries = random.sample(mc.get("queries") or ["funny dog"], k=min(4, len(mc.get("queries") or [1])))
+    qs = (mc.get("focus_queries") if os.getenv("FILMS_MEME_MOOD", "") == "focus" else None) or mc.get("queries") or ["funny dog"]
+    queries = random.sample(qs, k=min(5, len(qs)))
     cands = []
     for q in queries:
         for c in stock.find(cfg, q, 10):
@@ -51,7 +52,10 @@ def plan(con, cfg, item_id):
     force = os.getenv("FILMS_MEME_MOOD", "")
     if force:
         angles = [a for a in angles if f"mood {force}" in a] or angles
-    angle = random.choice(angles) + (f" — use mood \"{force}\"" if force else "")
+    pdf = force in ("pdf", "focus")  # focus = pdf + only the research-backed angles. Atul 2026-12-11: follow the clipping-page guide (PDF) word for word
+    if pdf:
+        angles = [a for a in angles if "mood nostalgic" not in a and "mood aesthetic" not in a and "mood split" not in a] or angles
+    angle = random.choice(angles) + (f" — use mood \"{force}\"" if force and not pdf else "")
     prompt = f"""Niche angle for this one: {angle}
 Channel style: {cfg.get("style_notes") or "-"}
 Memes already posted (don't repeat the joke): {json.dumps(told) if told else "none"}
@@ -66,14 +70,43 @@ Pick ONE clip and write the meme. Reply with JSON only:
   "twist": {{"t": 4.0, "text": "optional second caption that replaces the first mid-clip (mini story), or empty"}},
   "start": 0.0, "seconds": 9,
   "punch_t": 2.5,
-  "sound": "boom|record_stop|ding|pop|drum_hit|whoosh",
+  "sound": "vine_boom|bruh|sad_trombone|airhorn|boing|laugh_track|crickets|dun_dun|wow|sigma|fart|damage|record_stop|whoosh|ding|pop|riser|drum_hit (meme sounds: pick the funniest fit)",
   "zoom": true,
   "popup": {{"emoji": "😭", "text": "", "t": 3.0, "picture": "optional 2-3 words for a silly photo sticker, e.g. 'surprised cat'"}},
   "title": "the channel-style title (casual, 😭🙏, #funny #viral + one topic tag)",
   "description": "one short line + 3 hashtags",
   "tags": ["..."]}}
 start/seconds = which part of the clip (6-12 seconds); punch_t = seconds from start where the funniest moment is."""
+    if pdf:
+        prompt += """
+
+THIS ONE FOLLOWS ATUL'S CLIPPING GUIDE WORD FOR WORD (mood must be "silly"):
+- Invent a meme format/joke that is NOT in the posted list and that you haven't seen a thousand times online.
+  A reaction to chaos is funny; pretty footage isn't. Pick a clip with a clear payoff (a fail, an animal winning,
+  instant karma: a brag then disaster within 3 seconds, "called it", life-sim irony).
+- Edit grammar (done for you): teaser of the payoff first -> white flash + whoosh -> setup -> payoff with a
+  freeze -> reaction hold with the punchline label -> hard cut so it loops. So: seconds 9-13, punch_t at 70-85%
+  of seconds, and at least 6 s of footage before punch_t.
+- "caption" is the HOOK shown on top from frame one: ALL CAPS, adds context, never describes ("X DOES Y" is
+  banned), provocative claim > curiosity gap, contains a search keyword (game, animal, place). Good hooks:
+  "HE PROMISED CHAT NO MORE CRASHING", "GTA 6 COPS DON'T DO ROLEPLAY". No emoji in it. No twist.
+- "punchline": 1-3 WORDS ALL CAPS for the reaction hold, e.g. "INSURANCE: DENIED", "CALL DROPPED",
+  "GRANDMA DOWN", "INTRUSIVE THOUGHTS LOADING...". Never the same idea as the hook. No emoji.
+- "title" (the post caption): 1-6 words in a friend's voice with the search keyword, sentence case, exactly one
+  emoji, never a question. e.g. "day one and lucia already has a record". Never "official", "leak", "giveaway".
+- "description": the title line, a blank line, "Credit: <footage author> (<provider>)", a blank line, then 3-5
+  hashtags (#<keyword> #<specific> #gaming #funnymoments style). Never end with a question.
+- popup: leave empty (no emoji stickers). "sound": the payoff sound.
+- Send test: you must be able to name who a viewer sends it to. No obvious friend = pick another clip.
+Add "punchline" to the JSON."""
+        if mc.get("research_brief"):
+            prompt += "\n\nRESEARCH BRIEF (copy what works, avoid what flopped):\n" + mc["research_brief"]
+        if force == "focus":  # research-led runs: only the winning angles
+            angle = random.choice([a for a in (mc.get("angles") or []) if a.startswith(("GAME MECHANIC", "SCHOOL POV"))] or [angle])
+            prompt = prompt.replace(prompt.split("\n", 1)[0], f"Niche angle for this one: {angle}", 1)
     p = parse(llm.ask(prompt, cfg, model_key="clips_writer", system=SYSTEM, timeout=300))
+    if pdf:
+        p.update({"pdf": True, "mood": "silly", "popup": {}, "twist": {}})
     c = cands[max(0, min(len(cands) - 1, int(p.get("pick", 0))))]
     p["clip"] = {k: c.get(k) for k in ("id", "url", "duration", "author", "page", "provider", "license", "desc")}
     if p.get("mood") == "split":
@@ -96,6 +129,8 @@ def make(con, cfg, item):
     if p.get("mood") == "split" and p.get("clip2"):
         return _split(con, cfg, item, p, work, seg, secs)
     punch = max(0.5, min(secs - 0.5, float(p.get("punch_t", secs / 2))))
+    if p.get("pdf"):
+        return _pdf_cut(con, cfg, item, p, work, seg, secs, punch)
     sounds = [{"t": punch, "name": p.get("sound") or "boom", "vol": 0.7}]
     zooms = [{"t": punch, "dur": min(1.2, secs - punch), "scale": 1.25}] if p.get("zoom", True) else []
     pop = p.get("popup") or {}
@@ -187,4 +222,32 @@ def _split(con, cfg, item, p, work, top, secs):
     for x in (top, top2, bot, stacked, mus):
         if x:
             Path(x).unlink(missing_ok=True)
+    return out
+
+
+def _pdf_cut(con, cfg, item, p, work, seg, secs, punch):
+    """The guide's grammar: [teaser] -> [white flash + whoosh] -> [setup] -> [payoff + freeze]
+    -> [reaction hold + punchline] -> hard cut. Hook on top from frame one, no emoji anywhere on screen."""
+    from . import edit
+    punch = max(2.5, min(secs - 0.8, punch))
+    edited, total, remap, info = edit.payoff_first(seg, work / "edited.mp4", 0.0, secs, punch, teaser=2.6, freeze=0.8)
+    sounds = [{"t": max(0.0, info["flash_at"] - 0.25), "name": "whoosh", "vol": 0.7},
+              {"t": info["payoff_at"], "name": p.get("sound") or "vine_boom", "vol": 0.7}]
+    pl = str(p.get("punchline") or "").strip().upper()[:28]
+    popups = [{"t": info["payoff_at"] + 0.1, "dur": max(1.0, total - info["payoff_at"] - 0.1), "emoji": "",
+               "text": pl, "pos": "center"}] if pl else []
+    mus, mcred = music.get(cfg, "meme", work / "music.wav", total, seed=item["id"] * 31)
+    src = json.loads(con.execute("SELECT source FROM items WHERE id=?", (item["id"],)).fetchone()[0] or "{}")
+    if mcred:
+        src["music"] = mcred
+    cdb.update(con, item["id"], source=src, plan={**p, "edit": info})
+    out = work / "video.mp4"
+    render.render(out, work, video=edited, start=0, length=total, framing="fill", keep_source_audio=False,
+                  zooms=[], popups=popups, sounds=sounds, layout="meme", top_text=str(p.get("caption") or "").upper(),
+                  music=mus, music_vol=0.5, top_style="Top")
+    for x in (seg, edited, mus):
+        if x:
+            Path(x).unlink(missing_ok=True)
+    from .lore import _loudnorm
+    _loudnorm(out)
     return out

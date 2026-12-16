@@ -12,6 +12,8 @@ STATE_KEY.txt
 VOICE_KEY.txt
 SYNC_TOKEN.txt
 token_clips.json
+token_gmail.json
 media/
 
 assets/clips/music/
+assets/clips/sfx/*.mp3
