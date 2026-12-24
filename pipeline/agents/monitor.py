@@ -26,6 +26,40 @@ def _fetch(yt, yta, vid, since):
         pass
     return m
 
+def _retention(yta, vid, since, item):
+    """Retention curve + engaged views ('stayed to watch'). The steepest drop shows the boring moment."""
+    end = datetime.now().strftime("%Y-%m-%d")
+    out = {"engaged_views": None, "curve": [], "drop_at": None, "drop_scene": None}
+    try:
+        r = yta.reports().query(ids="channel==MINE", startDate=since, endDate=end, metrics="engagedViews",
+                                filters=f"video=={vid}").execute()
+        if r.get("rows"):
+            out["engaged_views"] = int(r["rows"][0][0])
+    except Exception:
+        pass
+    try:
+        r = yta.reports().query(ids="channel==MINE", startDate=since, endDate=end, dimensions="elapsedVideoTimeRatio",
+                                metrics="audienceWatchRatio", filters=f"video=={vid}").execute()
+        out["curve"] = [[round(a, 3), round(b, 3)] for a, b in (r.get("rows") or [])]
+    except Exception:
+        pass
+    c = out["curve"]
+    if len(c) > 5:
+        drops = [(c[i][1] - c[i + 1][1], c[i + 1][0]) for i in range(2, len(c) - 1)]  # skip the swipe in second one
+        _, at = max(drops)
+        out["drop_at"] = at
+        try:
+            from pathlib import Path
+            props = json.loads((Path(item["video_path"] or "").parent / "props.json").read_text(encoding="utf-8"))
+            frame, n = at * props["totalFrames"], 0
+            for i, s in enumerate(props["scenes"]):
+                if s.get("start", 0) <= frame:
+                    n = i
+            out["drop_scene"] = n
+        except Exception:
+            pass
+    return out
+
 def _check_privacy(con, item):
     """Hourly while not public, so the dashboard can flag videos waiting on a manual 'make public'."""
     if item["privacy"] == "public" or time.time() - (item["privacy_checked_at"] or 0) < 3600:
@@ -62,8 +96,13 @@ def run_item(con, cfg, item):
     c = due[0]
     con.execute("INSERT INTO metrics VALUES (?,?,?,?,?,?,?,?)", (item["id"], time.time(), c, m["views"],
                 m["avg_view_pct"], m["avg_view_seconds"], m["likes"], m["subs_gained"]))
+    ret = _retention(yta, item["youtube_id"], since, item)
+    con.execute("INSERT INTO retention VALUES (?,?,?,?,?,?,?)", (item["id"], time.time(), m["views"],
+                ret["engaged_views"], json.dumps(ret["curve"]), ret["drop_at"], ret["drop_scene"]))
     con.commit()
-    db.log(con, item["id"], "monitor", f"{c}h: {m['views']} views, {m['avg_view_pct'] or '?'}% avg viewed")
+    stayed = f", {100 * ret['engaged_views'] / m['views']:.0f}% stayed" if ret["engaged_views"] and m["views"] else ""
+    drop = f", biggest drop in scene {ret['drop_scene'] + 1}" if ret["drop_scene"] is not None else ""
+    db.log(con, item["id"], "monitor", f"{c}h: {m['views']} views, {m['avg_view_pct'] or '?'}% avg viewed{stayed}{drop}")
 
     if c == max(checkpoints):
         db.update_item(con, item["id"], stage="done")
@@ -84,7 +123,8 @@ def run_item(con, cfg, item):
     if score < cfg["monitor"]["rewrite_below"] and not is_rewrite:
         script = json.loads(item["script"])
         prompt = f"""Our Short underperformed: {m['views']} views at {c}h vs channel median {median:.0f};
-average viewed {m['avg_view_pct']}%.
+average viewed {m['avg_view_pct']}%; engaged (stayed to watch) {ret['engaged_views']} of {m['views']} views;
+steepest retention drop at {ret['drop_at']} of the video (scene index {ret['drop_scene']}): that sentence was boring, fix or cut it.
 Script: {json.dumps(script)}
 Top trending titles right now: {[r[0] for r in con.execute("SELECT title FROM trends ORDER BY views_per_hour DESC LIMIT 10")]}
 Diagnose the likely cause (hook, topic, title, pacing, payoff) and say whether a rewrite is worth it.
