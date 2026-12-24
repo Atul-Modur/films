@@ -1,104 +1,215 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Films pipeline</title>
+<title>Films</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0E1A2B;--panel:#15243A;--line:#2B3E58;--ink:#F4F1E8;--muted:#8AA0B8;--accent:#FFC845;--warn:#FF8B7E;--good:#6FD3A0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Inter,Arial,sans-serif}
-header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0}header .meta{color:var(--muted);font-size:13px}header a{margin-left:auto;color:var(--muted)}
-main>*{min-width:0}main{padding:20px 24px;display:grid;gap:20px;max-width:1500px;margin:auto}
-section{background:var(--panel);border-radius:14px;padding:18px}
-h2{font-size:15px;margin:0 0 12px;display:flex;gap:8px;align-items:baseline}h2 small{color:var(--muted);font-weight:400}
-.needs{border:1px solid var(--accent)}.needs li{margin:6px 0}.needs a{color:var(--accent)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.tile{background:var(--bg);border-radius:10px;padding:14px}.tile .v{font-size:26px;font-weight:700}.tile .l{color:var(--muted);font-size:12px}
-.board{display:grid;grid-template-columns:repeat(10,minmax(140px,1fr));gap:10px;overflow-x:auto}
-.col{background:var(--bg);border-radius:10px;padding:8px;min-height:120px}
-.col h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:2px 4px 8px;display:flex;justify-content:space-between}
-.card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;cursor:pointer;border:1px solid transparent}
-.card:hover{border-color:var(--accent)}.card img{width:100%;border-radius:6px;display:block;margin-bottom:6px}
-.card .t{font-size:13px;font-weight:600}.card .s{font-size:11px;color:var(--muted)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:1000px){.grid2{grid-template-columns:1fr}.board{grid-template-columns:repeat(10,160px)}}
-table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line);padding:6px}
-td{padding:6px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
-.hbar{height:10px;background:rgba(255,255,255,.06);border-radius:5px;min-width:80px}.hbar i{display:block;height:100%;background:var(--accent);border-radius:5px}
-.cols{display:flex;align-items:flex-end;gap:4px;height:140px;border-bottom:1px solid var(--line);padding-top:8px}
-.cols div{flex:1;max-width:36px;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;position:relative}
-.cols div:hover{opacity:.75}.xl{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:4px}
-#tip{position:fixed;pointer-events:none;background:#000c;padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:9}
-.log{max-height:320px;overflow:auto;font-size:12px}.log div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
-.log .warn{color:var(--accent)}.log .error{color:var(--warn)}.muted{color:var(--muted)}
-.pill{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line)}.pill.private{background:#5a3b12;color:var(--accent)}.pill.public{background:#123f2c;color:var(--good)}
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:860px;width:92vw}
-dialog video{max-height:70vh;flex:none;border-radius:8px;background:#000}dialog .d{display:flex;gap:18px}dialog pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
-.now{border:1px solid var(--line)}.now.on{border-color:var(--accent)}
-.nowline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:16px}.nowline b{color:var(--accent)}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);display:inline-block}.on .dot{background:var(--accent);animation:pulse 1.4s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
-.vid{background:var(--bg);border-radius:10px;padding:12px;margin-top:12px}.vid .t{font-weight:600;margin-bottom:8px}
-.steps{display:flex;gap:6px;flex-wrap:wrap}.step{font-size:12px;padding:4px 9px;border-radius:12px;background:var(--panel);color:var(--muted)}
-.step.done{color:var(--good)}.step.cur{background:var(--accent);color:var(--bg);font-weight:600}.step.bad{color:var(--warn)}
-.feed .agent{display:inline-block;min-width:74px;color:var(--accent)}.feed div.fresh{background:rgba(255,200,69,.08)}
-.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
-.gv{background:var(--bg);border-radius:10px;overflow:hidden;cursor:pointer;border:1px solid transparent}.gv:hover{border-color:var(--accent)}
-.gv .im{aspect-ratio:9/16;background:#0a1320 center/cover no-repeat;position:relative}
-.gv .play{position:absolute;inset:auto 8px 8px auto;background:var(--accent);color:var(--bg);font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px}
-.gv .b{padding:8px 10px}.gv .t{font-size:13px;font-weight:600;line-height:1.3}.gv .s{font-size:11px;color:var(--muted);margin-top:4px}
-.btn{display:inline-block;background:var(--accent);color:var(--bg);padding:6px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;margin-right:6px}
-.btn.alt{background:var(--line);color:var(--ink)}
-main[hidden]{display:none}
-.tabs{display:flex;gap:6px;padding:12px 24px 0;max-width:1500px;margin:auto;flex-wrap:wrap}
-.tabs button{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:10px 10px 0 0;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
-.tabs button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}.tabs button .n{font-weight:400;opacity:.8;margin-left:6px}
-.chs{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:20px}.ch h2{font-size:18px}.ch .now2{margin:6px 0 12px;font-size:15px}
-.ch .now2 b{color:var(--accent)}.ch ul{margin:6px 0 0;padding-left:18px}.ch li{margin:4px 0;color:var(--accent)}
-.stg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.stg span{background:var(--bg);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}.stg b{color:var(--ink);font-size:15px;margin-right:4px}
-button.x{float:right;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+:root{--bg:#F6F6F4;--card:#fff;--line:#E7E7E3;--chip:#F1F1EF;--ink:#111;--muted:#6E6E6A;--faint:#A3A3A0;--accent:#FFC845;--navy:#0E1A2B;--good:#15803D;--warn:#C2410C;--bad:#DC2626;
+ --r:18px;--top:116px;--mono:"Geist Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Geist,Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}button{font:inherit}.muted{color:var(--muted)}.mono{font-family:var(--mono)}
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:rgba(246,246,244,.9);backdrop-filter:blur(10px)}
+.bar{display:flex;align-items:center;gap:16px;padding:12px 24px;max-width:1600px;margin:auto}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;white-space:nowrap}
+.brand i{width:22px;height:22px;border-radius:7px;background:var(--navy);display:grid;place-items:center;color:var(--accent);font-style:normal;font-weight:700;font-size:13px}
+.seg{display:flex;gap:2px;background:var(--chip);border-radius:12px;padding:3px;margin:0 auto}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:9px;color:var(--muted);font-weight:500;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--navy);font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.status a{color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:5px 10px;background:#fff}.status a:hover{color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex:none}.dot.on{background:#22C55E;box-shadow:0 0 0 3px rgba(34,197,94,.18);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.sub{display:flex;align-items:center;gap:8px;padding:0 24px 12px;max-width:1600px;margin:auto;overflow-x:auto}
+.chips{display:flex;gap:6px}.chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:5px 13px;cursor:pointer;white-space:nowrap;font-size:13px}
+.chip .n{color:var(--faint);margin-left:5px;font-size:12px}.chip:hover{border-color:#cfcfca}.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}.chip.on .n{color:#bbb}
+.sub .meta{margin-left:auto;color:var(--muted);font-size:12.5px;white-space:nowrap}
+/* views */
+main{max-width:1600px;margin:auto;padding:0 24px 16px}
+.view{display:none;gap:14px;height:calc(100vh - var(--top) - 34px);min-height:520px}
+.view.on{display:grid}.view>*{min-width:0;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card>h2{font-size:13px;font-weight:600;margin:0 0 12px;display:flex;align-items:center;gap:8px}.card>h2 small{color:var(--muted);font-weight:400}
+.card>h2 .more{margin-left:auto;font-weight:500;color:var(--muted);cursor:pointer;font-size:12.5px;background:none;border:0;padding:0}.card>h2 .more:hover{color:var(--ink)}
+.scroll{overflow:auto;min-height:0;flex:1;margin-right:-8px;padding-right:8px}
+.scroll::-webkit-scrollbar{width:8px;height:8px}.scroll::-webkit-scrollbar-thumb{background:#ddd;border-radius:4px}
+h3{font-size:12px;font-weight:600;margin:16px 0 8px;color:var(--muted)}
+/* overview */
+.v-over{grid-template-columns:1.6fr 1fr;grid-template-rows:minmax(0,1.15fr) auto minmax(0,1fr)}
+.v-over .tiles{grid-column:1/-1}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.tile .v{font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.tile .l{color:var(--muted);font-size:12px}
+.tiles.in{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.tiles.in .tile{background:var(--chip);border:0;border-radius:12px;padding:12px 14px}.tiles.in .v{font-size:20px}
+.now{border-color:var(--line)}.now.on{border-color:#c9c9c4}
+.nowline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}.nowline b{font-weight:600}
+.vid{border-top:1px solid var(--line);padding:10px 0}.vid:first-child{border-top:0}.vid .t{font-weight:500;margin-bottom:7px}
+.steps{display:flex;gap:4px;flex-wrap:wrap}.step{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.step.done{color:var(--good);background:#ECFDF3}.step.cur{background:var(--navy);color:#fff}
+.needs{background:var(--accent);border-color:var(--accent);color:var(--navy)}
+.needs.clear{background:var(--card);border-color:var(--line);color:var(--ink)}
+.needs ul{margin:0;padding:0;list-style:none}.needs li{padding:9px 0;border-top:1px solid rgba(14,26,43,.14);font-size:13.5px}.needs li:first-child{border-top:0;padding-top:0}
+.needs a{font-weight:600}.needs.clear .big{font-size:20px;font-weight:600;margin-top:auto}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:112px;gap:12px;overflow-x:auto;overflow-y:hidden}.strip .gv .im{max-height:calc(100% - 52px)}
+/* feed */
+.feed div{padding:7px 0;border-top:1px solid #F0F0ED;font-size:12.5px;display:flex;gap:10px}.feed div:first-child{border-top:0}
+.feed .tm{color:var(--faint);font-family:var(--mono);font-size:11px;white-space:nowrap;min-width:118px}.feed .agent{font-weight:600;min-width:72px}.feed .pill{min-width:104px;text-align:center;align-self:flex-start}
+.feed .warn .msg{color:var(--warn)}.feed .error .msg{color:var(--bad)}.feed .fresh{background:#FFFBEB}
+.feed .msg{min-width:0;overflow-wrap:anywhere}
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px;align-content:start}
+.gv{cursor:pointer}.gv .im{aspect-ratio:9/16;border-radius:14px;background:#ECECE8 center/cover no-repeat;position:relative;overflow:hidden;border:1px solid var(--line);transition:transform .15s}
+.gv:hover .im{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.08)}
+.gv .play{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);color:var(--ink);font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
+.gv .b{padding:8px 2px 0}.gv .t{font-size:13px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gv .s{font-size:11.5px;color:var(--muted);margin-top:3px}
+.strip .gv .t{font-size:12px}
+/* board */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:12px;overflow-x:auto;height:100%}
+.col{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;min-height:0}
+.col h4{font-size:12.5px;font-weight:600;margin:0 0 10px;display:flex;justify-content:space-between}.col h4 span{color:var(--faint);font-weight:500}
+.col .scroll{display:flex;flex-direction:column;gap:8px}
+.kc{background:var(--bg);border-radius:12px;padding:9px;cursor:pointer;border:1px solid transparent}.kc:hover{border-color:#d6d6d1}
+.kc{display:flex;gap:10px;align-items:flex-start}.kc img{width:42px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;flex:none}.kc>div{min-width:0}.kc .t{font-size:12.5px;font-weight:500}.kc .s{font-size:11px;color:var(--muted);margin-top:2px}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;padding:0 8px 8px;position:sticky;top:0;background:#fff}
+td{padding:9px 8px;border-top:1px solid #F0F0ED;vertical-align:middle}th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+td a{text-decoration:none;font-weight:500}td a:hover{text-decoration:underline}
+.hbar{height:6px;background:var(--chip);border-radius:3px;min-width:60px}.hbar i{display:block;height:100%;background:var(--navy);border-radius:3px}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.pill.private,.pill.unlisted{background:#FFF4D6;color:#8A5A00}.pill.public{background:#ECFDF3;color:var(--good)}
+/* usage + strategy */
+.v-usage{grid-template-columns:1.4fr 1fr}.v-strat{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.cols{display:flex;align-items:flex-end;gap:4px;flex:1;min-height:120px;border-bottom:1px solid var(--line);padding-top:8px}
+.cols div{flex:1;max-width:34px;background:var(--navy);border-radius:5px 5px 0 0;min-height:2px}.cols div:hover{background:var(--accent)}
+.xl{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;margin-top:6px;font-family:var(--mono)}
+.note{font-size:12px;color:var(--muted);margin:12px 0 0}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;padding:6px 9px;border-radius:8px;font-size:12px;display:none;z-index:9}
+details{border-top:1px solid #F0F0ED;padding:8px 0}summary{cursor:pointer;font-weight:500}
+/* channels overview */
+.v-all{grid-template-columns:1.3fr 1fr}.chs{display:grid;gap:14px;align-content:start;overflow:auto}
+.ch h2{font-size:17px;font-weight:600;letter-spacing:-.01em}.ch .now2{margin:2px 0 12px;font-size:13.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.stg span{background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)}.stg b{color:var(--ink);margin-right:4px;font-weight:600}
+.ch ul{margin:10px 0 0;padding:10px 12px;list-style:none;background:#FFF8E1;border-radius:12px}.ch li{font-size:12.5px;margin:3px 0}
+.chfoot{display:flex;align-items:center;gap:10px;margin-top:14px}.chfoot .muted{font-size:12px}
+.btn{display:inline-block;background:var(--ink);color:#fff;padding:7px 14px;border-radius:10px;text-decoration:none;font-weight:500;font-size:13px;border:0;cursor:pointer;margin-right:6px}
+.btn.alt{background:var(--chip);color:var(--ink)}.chfoot .btn{margin:0 0 0 auto}
+.v-clipover{grid-template-columns:1.6fr 1fr;grid-template-rows:minmax(0,.6fr) auto minmax(0,1fr)}.v-clipover .tiles{grid-column:1/-1}
+.v-two{grid-template-columns:1fr 1fr}
+.empty{color:var(--muted);padding:24px 0;text-align:center}
+/* dialog */
+dialog{background:#fff;color:var(--ink);border:0;border-radius:22px;max-width:880px;width:92vw;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,20,18,.35);backdrop-filter:blur(3px)}
+dialog h2{margin:0 0 14px;font-size:18px;font-weight:600}dialog video,dialog img{border-radius:14px;background:#000;flex:none;max-height:70vh}
+dialog .d{display:flex;gap:20px}dialog pre{white-space:pre-wrap;font:12px/1.5 var(--mono);color:var(--muted);background:var(--bg);padding:10px;border-radius:10px;max-height:240px;overflow:auto}
+button.x{float:right;background:var(--chip);border:0;width:30px;height:30px;border-radius:50%;color:var(--muted);font-size:18px;cursor:pointer}
+footer{text-align:center;color:var(--faint);font-size:11.5px;padding:0 0 12px}footer a{color:var(--faint)}
+/* small screens: let the page flow */
+@media(max-width:1000px){.view{height:auto;min-height:0}.v-over,.v-clipover,.v-usage,.v-strat,.v-all,.v-two{grid-template-columns:1fr;grid-template-rows:none}
+ .tiles{grid-template-columns:repeat(2,1fr)}.card{max-height:none}.scroll{max-height:60vh}.board{height:70vh}
+ .bar{flex-wrap:wrap}.seg{order:3;margin:0;width:100%;overflow-x:auto}dialog .d{flex-direction:column}}
 </style></head><body>
-<header><h1>Films pipeline</h1><span class="meta" id="meta"></span><a href="/api/logout">Sign out</a></header>
-<nav class="tabs" id="tabs"></nav>
-<main id="tab-all" hidden>
-<section><h2>Channels <small>what each channel is doing right now</small></h2><div class="chs" id="chs"></div></section>
-<section><h2>Live feed <small>both channels, newest first</small></h2><div class="log feed" id="alllog" style="max-height:420px"></div></section>
-</main>
-<main id="tab-clips" hidden>
-<section class="now" id="cnowSec"><h2>Now making <small id="cmeta"></small></h2><div id="cnow" class="muted"></div></section>
-<section class="needs" id="cneeds" hidden><h2>Needs you</h2><ul id="cneedsList"></ul></section>
-<div class="tiles" id="ctiles"></div>
-<section><h2>Videos <small>tap one to watch it</small></h2><div class="gallery" id="cgallery"></div></section>
-<div class="grid2">
- <section><h2>Allowed footage <small>only these sources are ever clipped</small></h2><table id="csources"></table></section>
- <section><h2>Performance <small>latest stats per video</small></h2><table id="cperf"></table></section>
+<div class="top">
+ <div class="bar"><div class="brand"><i>F</i>Films</div><nav class="seg" id="tabs"></nav>
+  <div class="status"><span class="dot" id="livedot"></span><span id="synced">Loading…</span><a href="/api/logout">Sign out</a></div></div>
+ <div class="sub"><div class="chips" id="views"></div><span class="meta" id="meta"></span></div>
 </div>
-<section><h2>Live feed <small>this channel, newest first</small></h2><div class="log feed" id="clog" style="max-height:480px"></div></section>
+<main>
+<!-- ALL CHANNELS -->
+<section class="view v-all" data-ch="all" data-v="overview">
+ <div class="chs" id="chs"></div>
+ <div class="card"><h2>Live feed <small>both channels</small></h2><div class="scroll feed" id="alllog"></div></div>
+</section>
+
+<!-- CURIOUS MINUTE -->
+<section class="view v-over" data-ch="curious" data-v="overview">
+ <div class="card now" id="nowSec"><h2>Now making <small id="nowMeta"></small></h2><div id="nowBody" class="muted">Loading…</div><div class="scroll" id="vids" style="margin-top:8px"></div></div>
+ <div class="card needs" id="needs"><h2>Needs you</h2><div class="scroll"><ul id="needsList"></ul></div></div>
+ <div class="tiles" id="tiles"></div>
+ <div class="card"><h2>Latest videos <button class="more" onclick="go('curious','videos')">All videos →</button></h2><div class="strip scroll" id="recent"></div></div>
+ <div class="card"><h2>Recent activity <button class="more" onclick="go('curious','activity')">Full feed →</button></h2><div class="scroll feed" id="recentlog"></div></div>
+</section>
+<section class="view" data-ch="curious" data-v="videos" style="grid-template-rows:auto minmax(0,1fr)">
+ <div class="chips" id="gfilter"></div>
+ <div class="card"><div class="scroll gallery" id="gallery"></div></div>
+</section>
+<section class="view" data-ch="curious" data-v="pipeline"><div class="board" id="board"></div></section>
+<section class="view" data-ch="curious" data-v="performance">
+ <div class="card"><h2>Performance <small>latest checkpoint per video</small></h2><div class="scroll"><table id="perf"></table></div></div>
+</section>
+<section class="view v-usage" data-ch="curious" data-v="usage">
+ <div class="card"><h2>Claude usage <small id="ubackend"></small></h2><div class="tiles in" id="utiles"></div>
+  <h3>Tokens per day · last 30 days</h3><div class="cols" id="udays"></div><div class="xl" id="udaysx"></div></div>
+ <div class="card"><h2>By agent</h2><div class="scroll"><table id="uagents"></table></div>
+  <p class="note">Cost is what these calls would cost on the paid API. On your plan they count against your plan's usage limits; your remaining allowance is in the Claude app under Settings → Usage.</p></div>
+</section>
+<section class="view v-strat" data-ch="curious" data-v="strategy">
+ <div class="card"><h2>Topic lanes <small>share of new videos, adapts to performance</small></h2><div class="scroll"><table id="lanes"></table></div></div>
+ <div class="card"><h2>Trending now <small>what the scout saw last</small></h2><div class="scroll"><table id="trends"></table></div></div>
+ <div class="card"><h2>What it's learning <small id="pbmeta"></small></h2><div class="scroll" id="pb"><span class="muted">The first research round hasn't run yet.</span></div></div>
+ <div class="card"><h2>Languages <small id="lgmeta"></small></h2><div class="scroll"><table id="langs"></table></div></div>
+</section>
+<section class="view" data-ch="curious" data-v="activity">
+ <div class="card"><h2>Live feed <small>everything the pipeline does, newest first</small></h2><div class="scroll feed" id="log"></div></div>
+</section>
+
+<!-- CLIPS CHANNEL -->
+<section class="view v-clipover" data-ch="clips" data-v="overview">
+ <div class="card now" id="cnowSec"><h2>Now making <small id="cmeta"></small></h2><div id="cnow" class="muted"></div></div>
+ <div class="card needs" id="cneeds"><h2>Needs you</h2><div class="scroll"><ul id="cneedsList"></ul></div></div>
+ <div class="tiles" id="ctiles"></div>
+ <div class="card"><h2>Latest videos <button class="more" onclick="go('clips','videos')">All videos →</button></h2><div class="strip scroll" id="crecent"></div></div>
+ <div class="card"><h2>Recent activity <button class="more" onclick="go('clips','activity')">Full feed →</button></h2><div class="scroll feed" id="crecentlog"></div></div>
+</section>
+<section class="view" data-ch="clips" data-v="videos" style="grid-template-rows:auto minmax(0,1fr)">
+ <div class="chips" id="cgfilter"></div>
+ <div class="card"><div class="scroll gallery" id="cgallery"></div></div>
+</section>
+<section class="view v-two" data-ch="clips" data-v="sources">
+ <div class="card"><h2>Allowed footage <small>only these sources are ever clipped</small></h2><div class="scroll"><table id="csources"></table></div></div>
+ <div class="card"><h2>Performance <small>latest stats per video</small></h2><div class="scroll"><table id="cperf"></table></div></div>
+</section>
+<section class="view" data-ch="clips" data-v="activity">
+ <div class="card"><h2>Live feed <small>this channel, newest first</small></h2><div class="scroll feed" id="clog"></div></div>
+</section>
 </main>
-<main id="tab-curious">
-<section class="now" id="nowSec"><h2>Now making <small id="nowMeta"></small></h2><div id="nowBody" class="muted">Loading…</div><div id="vids"></div></section>
-<section><h2>Pipeline <small>where every video is right now</small></h2><div class="board" id="board"></div></section>
-<section><h2>Videos <small>tap one to watch it and see its stats</small></h2><div class="gallery" id="gallery"></div></section>
-<section class="needs" id="needs" hidden><h2>Needs you</h2><ul id="needsList"></ul></section>
-<div class="tiles" id="tiles"></div>
-<section><h2>Performance <small>latest checkpoint per video</small></h2><table id="perf"></table></section>
-<div class="grid2">
- <section><h2>Claude usage <small id="ubackend"></small></h2><div class="tiles" id="utiles"></div>
-  <h2 style="margin-top:16px">Tokens per day <small>last 30 days</small></h2><div class="cols" id="udays"></div><div class="xl" id="udaysx"></div>
-  <h2 style="margin-top:16px">By agent</h2><table id="uagents"></table><p class="muted" style="font-size:12px">Cost is what these calls would cost on the paid API. On your plan they count against your plan's usage limits; your remaining allowance is in the Claude app under Settings → Usage.</p></section>
- <section><h2>Topic strategy <small>share of new videos per lane, adapts to performance</small></h2><table id="lanes"></table>
-  <h2 style="margin-top:16px">Trending right now <small>what the scout saw last</small></h2><table id="trends"></table></section>
-<section><h2>What it's learning <small id="pbmeta"></small></h2><div id="pb" class="muted">The first research round hasn't run yet.</div>
-  <h2 style="margin-top:16px">Languages <small id="lgmeta"></small></h2><table id="langs"></table></section>
-</div>
-<section><h2>Live feed <small>everything the pipeline does, newest first</small></h2><div class="log feed" id="log" style="max-height:480px"></div></section>
-</main>
-<footer style="text-align:center;color:var(--muted);font-size:12px;padding:8px 0 24px">Uses YouTube API Services · <a style="color:var(--muted)" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> · <a style="color:var(--muted)" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></footer>
+<footer>Uses YouTube API Services · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></footer>
 <div id="tip"></div>
 <dialog id="dlg"><button class="x" onclick="dlg.close()">×</button><div id="dbody"></div></dialog>
 <script>
-const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'–':Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
 const usd=n=>n==null?'–':'$'+Number(n).toFixed(2);
 const ago=t=>{if(!t)return'never';const s=Date.now()/1000-t;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<172800?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
+const when=t=>new Date(t*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const LABEL={brief:'Brief',script:'Script',producing:'Producing',review:'Review',scheduled:'Scheduled',live:'Live',rewrite:'Rewrite',done:'Done',parked:'Parked',failed:'Failed'};
-let S=null;
+const CL={planned:'Planned',rendering:'Editing',ready:'Ready to post',live:'Live',failed:'Failed',skipped:'Skipped'};
+const VIEWS={all:[['overview','Overview']],
+ curious:[['overview','Overview'],['videos','Videos'],['pipeline','Pipeline'],['performance','Performance'],['usage','Claude usage'],['strategy','Strategy'],['activity','Activity']],
+ clips:[['overview','Overview'],['videos','Videos'],['sources','Footage & stats'],['activity','Activity']]};
+let S=null, seen=0;
+const tileHTML=a=>a.map(([l,v])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+const feedHTML=(evs,n,ch)=>evs.slice(0,n).map(e=>`<div class="${e.level}${e.at>seen&&seen?' fresh':''}"><span class="tm">${when(e.at)}</span>${ch?`<span class="pill">${esc(e.ch)}</span>`:''}<span class="agent">${esc(e.agent)}</span><span class="msg">${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</span></div>`).join('')||'<div class="empty">No activity yet.</div>';
+const thumb=i=>i.thumb_b64?`background-image:url(data:image/jpeg;base64,${i.thumb_b64})`:'';
+
+// ---- routing: #channel/view ----
+let [TAB,VIEW]=(location.hash.slice(1)||'all').split('/');
+function go(ch,v){TAB=ch;VIEW=v||'overview';history.replaceState(null,'','#'+TAB+(VIEW!=='overview'?'/'+VIEW:''));nav()}
+function nav(){const ch=(S&&S.channels)||[];const list=[['all','All channels'],...ch.map(c=>[c.id,c.name])];
+ if(S&&!S.empty&&!list.some(([k])=>k===TAB))TAB='all';const vs=VIEWS[TAB]||VIEWS.all;if(!vs.some(([k])=>k===VIEW))VIEW='overview';
+ $('tabs').innerHTML=list.map(([k,l])=>{const c=ch.find(x=>x.id===k),n=k==='all'?0:(c&&c.needs&&c.needs.length);
+  return `<button class="${k===TAB?'on':''}" onclick="go('${k}')">${esc(l)}${n?`<span class="badge" title="${n} need${n>1?'s':''} you">${n}</span>`:''}</button>`}).join('');
+ const cnt={videos:TAB==='curious'?galleryItems().length:TAB==='clips'?clipGallery().length:0,activity:0};
+ $('views').innerHTML=vs.length>1?vs.map(([k,l])=>`<button class="chip ${k===VIEW?'on':''}" onclick="go('${TAB}','${k}')">${l}${cnt[k]?`<span class="n">${cnt[k]}</span>`:''}</button>`).join(''):'';
+ for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.dataset.ch===TAB&&s.dataset.v===VIEW);
+ metaLine()}
+function metaLine(){if(!S||S.empty){$('meta').textContent='';return}
+ const c=(S.channels||[]).find(x=>x.id===TAB);
+ if(TAB==='curious')$('meta').textContent=`${S.config.niche} · uploads ${S.config.privacy} · up to ${S.config.uploads_per_day}/day`;
+ else if(c&&c.config){const g=c.config;$('meta').textContent=`${c.handle||''}${g.paused?' · paused':''} · up to ${fmt(g.uploads_per_day)}/day · ${g.privacy||''}`}
+ else $('meta').textContent=`last activity ${ago(S.last_activity)}`}
+
+// ---- Curious Minute ----
 const STEPS=[['research','Research'],['script','Script'],['voice','Voice'],['scene','3D scene'],['render','Render'],['qa','Visual QA'],['review','Review'],['upload','Upload'],['stats','Stats']];
 const ORDER=['brief','script','producing','review','scheduled','live','done'];
 function stepsFor(i){
@@ -112,130 +223,138 @@ function stepsFor(i){
 function renderNow(){
  const n=S.now, on=!!n; $('nowSec').classList.toggle('on',on);
  if(on){const it=n.item_id?S.items.find(x=>x.id===n.item_id):null, r=n.run||{};
-  $('nowBody').innerHTML=`<div class="nowline"><span class="dot"></span><b>${esc(n.agent)}</b> ${esc(n.text)} ${it?`· <span>#${it.id} ${esc(it.title||'')}</span>`:''} <span class="muted">· for ${ago(n.since).replace(' ago','')}</span></div>`;
-  $('nowMeta').innerHTML=`${r.mode?esc(r.mode)+' run':'run'} started ${ago(r.started)}${r.url?` · <a style="color:var(--muted)" href="${esc(r.url)}" target="_blank">GitHub run</a>`:''}`}
- else{$('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Idle. Next run: videos are made around 5 AM and 9 AM, uploads go out around 3 PM and 7 PM.</span></div>';$('nowMeta').textContent=''}
+  $('nowBody').innerHTML=`<div class="nowline"><span class="dot on"></span><b>${esc(n.agent)}</b> ${esc(n.text)} ${it?`<span class="muted">· #${it.id} ${esc(it.title||'')}</span>`:''} <span class="muted">· for ${ago(n.since).replace(' ago','')}</span></div>`;
+  $('nowMeta').innerHTML=`${r.mode?esc(r.mode)+' run':'run'} started ${ago(r.started)}${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener">GitHub run</a>`:''}`}
+ else{$('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Idle. Videos are made around 5 AM and 9 AM; uploads go out around 3 PM and 7 PM.</span></div>';$('nowMeta').textContent=''}
  const act=S.items.filter(i=>['brief','script','producing','review','scheduled','rewrite'].includes(i.stage)||(n&&n.item_id===i.id))
   .sort((a,b)=>(n&&b.id===n.item_id)-(n&&a.id===n.item_id)||ORDER.indexOf(b.stage)-ORDER.indexOf(a.stage));
- $('vids').innerHTML=act.slice(0,8).map(i=>`<div class="vid"><div class="t">#${i.id} ${esc(i.title||'Untitled')} <span class="muted" style="font-weight:400">· ${LABEL[i.stage]} · updated ${ago(i.updated_at)}</span></div><div class="steps">${stepsFor(i)}</div></div>`).join('')}
-let seen=0;
-
+ $('vids').innerHTML=act.slice(0,8).map(i=>`<div class="vid"><div class="t">#${i.id} ${esc(i.title||'Untitled')} <span class="muted" style="font-weight:400">· ${LABEL[i.stage]} · ${ago(i.updated_at)}</span></div><div class="steps">${stepsFor(i)}</div></div>`).join('')}
+function needsCard(sec,list,items){const ok=!items.length;$(sec).classList.toggle('clear',ok);
+ $(list).innerHTML=ok?'<li class="muted">Nothing right now. The pipeline is running on its own.</li>':items.map(n=>`<li>${esc(n.text)} ${n.link?`<a href="${esc(n.link)}" target="_blank" rel="noopener">Open →</a>`:''}</li>`).join('')}
+let GF='all',CGF='all';
+const galleryItems=()=>S&&S.items?S.items.filter(i=>['review','scheduled','live','done','parked','producing'].includes(i.stage)||i.has_preview||i.thumb_b64):[];
+const gvHTML=(i,click,label,extra)=>{const m=i.metrics||{};return `<div class="gv" onclick="${click}(${i.id})"><div class="im" style="${thumb(i)}">${i.has_preview?'<span class="play">▶ Watch</span>':''}</div>
+ <div class="b"><div class="t">${extra||''}${esc(i.title||'Untitled')}</div><div class="s">${label}${m.views!=null?` · ${fmt(m.views)} views`:''}</div></div></div>`};
+function filterChips(el,items,lab,cur,fn){const c={};items.forEach(i=>c[i.stage]=(c[i.stage]||0)+1);
+ $(el).innerHTML=[['all','All',items.length],...Object.entries(c).map(([k,n])=>[k,lab[k]||k,n])].map(([k,l,n])=>`<button class="chip ${k===cur?'on':''}" onclick="${fn}('${k}')">${l}<span class="n">${n}</span></button>`).join('')}
+function setGF(k){GF=k;renderGallery()}function setCGF(k){CGF=k;renderClipGallery((S.channels||[]).find(x=>x.id==='clips'))}
+function renderGallery(){const all=galleryItems(), gv=all.filter(i=>GF==='all'||i.stage===GF);filterChips('gfilter',all,LABEL,GF,'setGF');
+ $('gallery').innerHTML=gv.length?gv.slice(0,60).map(i=>gvHTML(i,'openItem',`${LABEL[i.stage]}${i.privacy?` · ${i.privacy}`:''}`,i.lang?`<span class="pill">${esc(i.lang)}</span> `:'')).join('')
+  :'<div class="empty">No finished videos yet. They show up here as soon as one is rendered.</div>';
+ $('recent').innerHTML=all.length?all.slice(0,12).map(i=>gvHTML(i,'openItem',LABEL[i.stage])).join(''):'<div class="empty">No videos yet.</div>'}
 function tip(el,html){el.onmousemove=e=>{const t=$('tip');t.innerHTML=html;t.style.display='block';t.style.left=e.clientX+12+'px';t.style.top=e.clientY+12+'px'};el.onmouseleave=()=>$('tip').style.display='none'}
-async function load(){
- const r=await fetch('/api/state');if(r.status===401){location='/login';return}S=await r.json();if(S.empty){$('meta').textContent='No data yet';$('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Waiting for the first update from the pipeline. The first cloud run is still working and sends its results when it finishes; from the next run on, this page updates live while videos are made.</span></div>';$('gallery').innerHTML='<span class="muted">No videos yet.</span>';$('log').innerHTML='<span class="muted">No activity yet.</span>';
-  $('board').innerHTML=Object.keys(LABEL).map(st=>`<div class="col"><h3>${LABEL[st]}<span>0</span></h3></div>`).join('');return}render()}
 function render(){
+ $('synced').textContent=`Synced ${ago(S.synced_at)}`;$('livedot').classList.toggle('on',!!S.now);
  try{renderChannels()}catch(e){console.error(e)}
- $('meta').textContent=`${S.config.niche} · uploads ${S.config.privacy} · up to ${S.config.uploads_per_day}/day · last activity ${ago(S.last_activity)} · last synced ${ago(S.synced_at)}`;
- renderNow();
- const gv=S.items.filter(i=>['review','scheduled','live','done','parked','producing'].includes(i.stage)||i.has_preview||i.thumb_b64);
- $('gallery').innerHTML=gv.length?gv.slice(0,40).map(i=>{const m=i.metrics||{};return `<div class="gv" onclick="openItem(${i.id})">
-  <div class="im" style="${i.thumb_b64?`background-image:url(data:image/jpeg;base64,${i.thumb_b64})`:''}">${i.has_preview?'<span class="play">▶ Watch</span>':''}</div>
-  <div class="b"><div class="t">${i.lang?`<span class="pill">${esc(i.lang)}</span> `:''}${esc(i.title||'Untitled')}</div><div class="s">${LABEL[i.stage]}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}${m.views!=null?` · ${fmt(m.views)} views`:''}</div></div></div>`}).join('')
-  :'<span class="muted">No finished videos yet. They show up here as soon as one is rendered.</span>';
- $('needs').hidden=!S.needs.length;$('needsList').innerHTML=S.needs.map(n=>`<li>${esc(n.text)} ${n.link?`<a href="${esc(n.link)}" target="_blank">Open</a>`:''}</li>`).join('');
+ renderNow();renderGallery();needsCard('needs','needsList',S.needs);
  const live=S.items.filter(i=>i.stage==='live'||i.stage==='done'), views=live.reduce((a,i)=>a+(i.metrics?.views||0),0);
  const inflight=S.items.filter(i=>['brief','script','producing','review','scheduled','rewrite'].includes(i.stage)).length;
- $('tiles').innerHTML=[['In progress',inflight],['Published',live.length],['Total views',fmt(views)],['Claude calls today',fmt(S.usage.today.calls)],['Tokens today',fmt((S.usage.today.input||0)+(S.usage.today.output||0))]]
-  .map(([l,v])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ $('tiles').innerHTML=tileHTML([['In progress',inflight],['Published',live.length],['Total views',fmt(views)],['Claude calls today',fmt(S.usage.today.calls)],['Tokens today',fmt((S.usage.today.input||0)+(S.usage.today.output||0))]]);
  $('board').innerHTML=S.stages.map(st=>{const its=S.items.filter(i=>i.stage===st);
-  return `<div class="col"><h3>${LABEL[st]}<span>${its.length}</span></h3>${its.slice(0,25).map(i=>`<div class="card" onclick="openItem(${i.id})">
-  ${i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}">`:''}<div class="t">${esc(i.title||'Untitled')}</div>
-  <div class="s">#${i.id}${i.parent_id?(i.lang?` · ${esc(i.lang)} version of #${i.parent_id}`:` · rewrite of #${i.parent_id}`):''} · ${ago(i.updated_at)}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</div></div>`).join('')}</div>`}).join('');
+  return `<div class="col"><h4>${LABEL[st]}<span>${its.length}</span></h4><div class="scroll">${its.slice(0,40).map(i=>`<div class="kc" onclick="openItem(${i.id})">
+  ${i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}" alt="">`:''}<div><div class="t">${esc(i.title||'Untitled')}</div>
+  <div class="s">#${i.id}${i.parent_id?(i.lang?` · ${esc(i.lang)} of #${i.parent_id}`:` · rewrite of #${i.parent_id}`):''} · ${ago(i.updated_at)}</div></div></div>`).join('')||'<span class="muted" style="font-size:12px">Empty</span>'}</div></div>`}).join('');
  const maxv=Math.max(1,...live.map(i=>i.metrics?.views||0));
  $('perf').innerHTML='<tr><th>Video</th><th>Status</th><th class="n">Age</th><th class="n">Views</th><th></th><th class="n">Avg viewed</th><th class="n">Likes</th><th class="n">Subs</th></tr>'+
-  (live.length?live.map(i=>{const m=i.metrics||{};return `<tr><td><a style="color:var(--ink)" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">${esc(i.title)}</a></td>
-  <td><span class="pill ${i.privacy}">${esc(i.privacy||i.stage)}</span></td><td class="n">${m.hours_since_publish?m.hours_since_publish+'h':'–'}</td><td class="n">${fmt(m.views)}</td>
-  <td style="width:22%"><div class="hbar"><i style="width:${(m.views||0)/maxv*100}%"></i></div></td><td class="n">${m.avg_view_pct!=null?fmt(m.avg_view_pct)+'%':'–'}</td><td class="n">${fmt(m.likes)}</td><td class="n">${fmt(m.subs_gained)}</td></tr>`}).join('')
-  :'<tr><td colspan="8" class="muted">Nothing published yet.</td></tr>');
+  (live.length?live.map(i=>{const m=i.metrics||{};return `<tr><td><a href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank" rel="noopener">${esc(i.title)}</a></td>
+  <td><span class="pill ${esc(i.privacy)}">${esc(i.privacy||i.stage)}</span></td><td class="n">${m.hours_since_publish?m.hours_since_publish+'h':'–'}</td><td class="n">${fmt(m.views)}</td>
+  <td style="width:20%"><div class="hbar"><i style="width:${(m.views||0)/maxv*100}%"></i></div></td><td class="n">${m.avg_view_pct!=null?fmt(m.avg_view_pct)+'%':'–'}</td><td class="n">${fmt(m.likes)}</td><td class="n">${fmt(m.subs_gained)}</td></tr>`}).join('')
+  :'<tr><td colspan="8" class="empty">Nothing published yet.</td></tr>');
  const U=S.usage;$('ubackend').textContent=U.backend==='subscription'?'running on your Claude plan':'running on the API key';
- $('utiles').innerHTML=[['Calls today',fmt(U.today.calls)],['Tokens today',fmt((U.today.input||0)+(U.today.output||0))],['API-equivalent today',usd(U.today.cost)],
-  ['Avg tokens / video',fmt(U.per_video.avg_tokens)],['Failed calls today',fmt(U.today.errors||0)]].map(([l,v])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ $('utiles').innerHTML=tileHTML([['Calls today',fmt(U.today.calls)],['Tokens today',fmt((U.today.input||0)+(U.today.output||0))],['API-equivalent today',usd(U.today.cost)],
+  ['Avg tokens / video',fmt(U.per_video.avg_tokens)],['Failed calls today',fmt(U.today.errors||0)]]);
  const days=[...U.by_day].reverse(), maxt=Math.max(1,...days.map(d=>d.tokens||0));
- $('udays').innerHTML=days.length?days.map(d=>`<div data-d="${d.d}" style="height:${(d.tokens||0)/maxt*100}%"></div>`).join(''):'<span class="muted">No Claude calls yet.</span>';
+ $('udays').innerHTML=days.length?days.map(d=>`<div style="height:${(d.tokens||0)/maxt*100}%"></div>`).join(''):'<span class="muted">No Claude calls yet.</span>';
  [...$('udays').children].forEach((el,k)=>{const d=days[k];if(d)tip(el,`<b>${d.d}</b><br>${fmt(d.tokens)} tokens<br>${d.calls} calls<br>${usd(d.cost)} API-equivalent`)});
  $('udaysx').innerHTML=days.length?`<span>${days[0].d}</span><span>${days[days.length-1].d}</span>`:'';
- $('uagents').innerHTML='<tr><th>Agent</th><th class="n">Calls</th><th class="n">Tokens</th><th class="n">API-equivalent</th></tr>'+U.by_agent.map(a=>`<tr><td>${esc(a.agent)}</td><td class="n">${fmt(a.calls)}</td><td class="n">${fmt(a.tokens)}</td><td class="n">${usd(a.cost)}</td></tr>`).join('')
+ $('uagents').innerHTML='<tr><th>Agent</th><th class="n">Calls</th><th class="n">Tokens</th><th class="n">API-equiv.</th></tr>'+U.by_agent.map(a=>`<tr><td>${esc(a.agent)}</td><td class="n">${fmt(a.calls)}</td><td class="n">${fmt(a.tokens)}</td><td class="n">${usd(a.cost)}</td></tr>`).join('')
   +(U.last_error.length?`<tr><td colspan="4" class="muted">Last error (${ago(U.last_error[0].at)}): ${esc(U.last_error[0].error).slice(0,200)}</td></tr>`:'');
  const lanes=[...S.strategy.lanes].sort((a,b)=>b.weight-a.weight);
- $('lanes').innerHTML=lanes.map(l=>`<tr><td>${esc(l.name)}${l.why?` <span class="pill" title="${esc(l.why)}">new</span>`:''}</td><td style="width:45%"><div class="hbar"><i style="width:${l.weight*100}%"></i></div></td><td class="n">${Math.round(l.weight*100)}%</td></tr>`).join('');
- $('trends').innerHTML='<tr><th>Title</th><th class="n">Views</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="muted">The scout hasn\'t run yet.</td></tr>');
+ $('lanes').innerHTML=lanes.map(l=>`<tr><td>${esc(l.name)}${l.why?` <span class="pill" title="${esc(l.why)}">new</span>`:''}</td><td style="width:42%"><div class="hbar"><i style="width:${l.weight*100}%"></i></div></td><td class="n">${Math.round(l.weight*100)}%</td></tr>`).join('');
+ $('trends').innerHTML='<tr><th>Title</th><th class="n">Views</th><th class="n">Length</th></tr>'+(S.trends.length?S.trends.map(t=>`<tr><td>${esc(t.title)} <span class="muted">· ${esc(t.channel)}</span></td><td class="n">${fmt(t.views)}</td><td class="n">${t.duration_s}s</td></tr>`).join(''):'<tr><td colspan="3" class="empty">The scout hasn\'t run yet.</td></tr>');
  const P=S.playbook,LG=S.languages,LN={es:"Spanish",pt:"Portuguese",hi:"Hindi",fr:"French",it:"Italian",de:"German",ja:"Japanese"};
  if(P&&P.version){const T={scout:'Topics and angles',writer:'Hooks and scripts',director:'Visual direction',covers:'Covers'};
-  $('pbmeta').textContent=`playbook v${P.version} · updated ${ago(P.updated_at)} · re-studied every ${P.every_days} days`;
+  $('pbmeta').textContent=`playbook v${P.version} · ${ago(P.updated_at)} · every ${P.every_days} days`;
   const h=P.history[P.history.length-1]||{};
-  $('pb').innerHTML=`<p style="color:var(--ink)">${esc(h.changelog||'')}</p>${h.verdicts?`<p>Last experiments: ${esc(h.verdicts)}</p>`:''}`+
-   (P.experiments.length?`<p style="color:var(--ink)"><b>Testing now:</b></p><ul>${P.experiments.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'')+
-   Object.entries(T).filter(([k])=>P.sections[k]).map(([k,t])=>`<details><summary style="color:var(--ink);cursor:pointer">${t}</summary><pre style="white-space:pre-wrap;font:inherit">${esc(P.sections[k])}</pre></details>`).join('')}
+  $('pb').innerHTML=`<p style="margin-top:0">${esc(h.changelog||'')}</p>${h.verdicts?`<p class="muted">Last experiments: ${esc(h.verdicts)}</p>`:''}`+
+   (P.experiments.length?`<p><b>Testing now</b></p><ul>${P.experiments.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'')+
+   Object.entries(T).filter(([k])=>P.sections[k]).map(([k,t])=>`<details><summary>${t}</summary><pre style="white-space:pre-wrap;font:inherit;color:var(--muted)">${esc(P.sections[k])}</pre></details>`).join('')}
  if(LG){$('lgmeta').textContent=LG.enabled.length?`dubbed versions, up to ${LG.uploads_per_day}/day`:'off';
-  $('langs').innerHTML='<tr><th>Language</th><th class="n">Made</th><th class="n">Posted</th><th class="n">Views</th></tr>'+LG.enabled.map(l=>{const r=LG.stats.find(x=>x.lang===l)||{};
-   return `<tr><td>${LN[l]||l}</td><td class="n">${fmt(r.videos||0)}</td><td class="n">${fmt(r.posted||0)}</td><td class="n">${fmt(r.views||0)}</td></tr>`}).join('')}
- $('log').innerHTML=S.events.map(e=>`<div class="${e.level}${e.at>seen&&seen?' fresh':''}"><span class="muted">${new Date(e.at*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span> <span class="agent">${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
+  $('langs').innerHTML='<tr><th>Language</th><th class="n">Made</th><th class="n">Posted</th><th class="n">Views</th></tr>'+(LG.enabled.length?LG.enabled.map(l=>{const r=LG.stats.find(x=>x.lang===l)||{};
+   return `<tr><td>${LN[l]||l}</td><td class="n">${fmt(r.videos||0)}</td><td class="n">${fmt(r.posted||0)}</td><td class="n">${fmt(r.views||0)}</td></tr>`}).join(''):'<tr><td colspan="4" class="empty">Dubbing is off.</td></tr>')}
+ $('log').innerHTML=feedHTML(S.events,200);$('recentlog').innerHTML=feedHTML(S.events,30);
  seen=Math.max(seen,...S.events.map(e=>e.at),0);
-}
-// ---- channel tabs ----
-let TAB=(location.hash||'#all').slice(1);
-function tabs(){const ch=S.channels||[];const list=[['all','All channels'],...ch.map(c=>[c.id,c.name])];
- if(!list.some(([k])=>k===TAB))TAB='all';
- $('tabs').innerHTML=list.map(([k,l])=>{const c=ch.find(x=>x.id===k),n=c&&c.needs&&c.needs.length;
-  return `<button class="${k===TAB?'on':''}" onclick="go('${k}')">${esc(l)}${n?`<span class="n">· ${n} need${n>1?'s':''} you</span>`:''}</button>`}).join('');
- for(const m of document.querySelectorAll('main[id^=tab-]'))m.hidden=m.id!=='tab-'+TAB}
-function go(k){TAB=k;history.replaceState(null,'','#'+k);tabs()}
-const CL={planned:'Planned',rendering:'Editing',ready:'Ready to post',live:'Live',failed:'Failed',skipped:'Skipped'};
-function chNow(c){const n=c.now;if(!n)return'<span class="muted">Idle</span>';
- return `<span class="dot" style="background:var(--accent)"></span> <b>${esc(n.agent||'')}</b> ${esc(n.text||'')} ${n.item_id?`· #${n.item_id}`:''} <span class="muted">· for ${ago(n.since).replace(' ago','')}</span>`}
+ nav()}
+
+// ---- all channels + clips ----
+function chNow(c){const n=c.now;if(!n)return'<span class="dot"></span><span class="muted">Idle</span>';
+ return `<span class="dot on"></span><b>${esc(n.agent||'')}</b> ${esc(n.text||'')} ${n.item_id?`<span class="muted">· #${n.item_id}</span>`:''} <span class="muted">· for ${ago(n.since).replace(' ago','')}</span>`}
 function renderChannels(){
- const ch=S.channels||[];tabs();
- $('chs').innerHTML=ch.map(c=>{if(c.error)return `<section class="ch"><h2>${esc(c.name)}</h2><p class="muted">Couldn't read this channel: ${esc(c.error)}</p></section>`;
+ const ch=S.channels||[];
+ $('chs').innerHTML=ch.map(c=>{if(c.error)return `<div class="card ch"><h2>${esc(c.name)}</h2><p class="muted">Couldn't read this channel: ${esc(c.error)}</p></div>`;
   const labels=c.id==='curious'?LABEL:CL, cfg=c.config||{};
-  return `<section class="ch" style="background:var(--bg)"><h2>${esc(c.name)} <small>${esc(c.handle||'')}</small></h2>
+  return `<div class="card ch"><h2>${esc(c.name)} <small>${esc(c.handle||'')}</small></h2>
   <div class="now2">${chNow(c)}</div>
   <div class="stg">${Object.entries(c.counts||{}).filter(([k,v])=>v).map(([k,v])=>`<span><b>${v}</b>${esc(labels[k]||k)}</span>`).join('')||'<span>No videos yet</span>'}</div>
-  <div class="tiles"><div class="tile"><div class="v">${fmt(c.posted_24h)}</div><div class="l">posted in the last 24 h</div></div><div class="tile"><div class="v">${fmt(c.views_total)}</div><div class="l">views (recent videos)</div></div></div>
-  <p class="muted" style="font-size:12px;margin:10px 0 0">${cfg.paused?'<b style="color:var(--warn)">Paused</b> · ':''}up to ${fmt(cfg.uploads_per_day)}/day, ${esc(cfg.privacy||'')}${cfg.hours?`, slots ${cfg.hours.map(h=>(h%12||12)+(h<12?' AM':' PM')).join(', ')}`:''}</p>
+  <div class="tiles in"><div class="tile"><div class="v">${fmt(c.posted_24h)}</div><div class="l">posted in the last 24 h</div></div><div class="tile"><div class="v">${fmt(c.views_total)}</div><div class="l">views (recent videos)</div></div></div>
   ${c.needs&&c.needs.length?`<ul>${c.needs.map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul>`:''}
-  <p style="margin:12px 0 0"><a class="btn alt" href="#${c.id}" onclick="go('${c.id}');return false">Open ${esc(c.name)}</a></p></section>`}).join('');
- const cc=ch.find(c=>c.id==='clips'), ev=[...S.events.map(e=>({...e,ch:'Curious Minute'})),...((cc&&cc.events)||[]).map(e=>({...e,ch:cc.name}))].sort((a,b)=>b.at-a.at).slice(0,150);
- $('alllog').innerHTML=ev.map(e=>`<div class="${e.level}"><span class="muted">${new Date(e.at*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span> <span class="pill">${esc(e.ch)}</span> <span class="agent">${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,300)}</div>`).join('')||'<span class="muted">No activity yet.</span>';
+  <div class="chfoot"><span class="muted">${cfg.paused?'<b style="color:var(--warn)">Paused</b> · ':''}up to ${fmt(cfg.uploads_per_day)}/day, ${esc(cfg.privacy||'')}${cfg.hours?`, slots ${cfg.hours.map(h=>(h%12||12)+(h<12?' AM':' PM')).join(', ')}`:''}</span>
+  <button class="btn" onclick="go('${c.id}')">Open →</button></div></div>`}).join('');
+ const cc=ch.find(c=>c.id==='clips'), ev=[...S.events.map(e=>({...e,ch:'Curious Minute'})),...((cc&&cc.events)||[]).map(e=>({...e,ch:cc.name}))].sort((a,b)=>b.at-a.at);
+ $('alllog').innerHTML=feedHTML(ev,150,true);
  if(cc&&!cc.error)renderClips(cc)}
+const clipGallery=()=>{const c=S&&(S.channels||[]).find(x=>x.id==='clips');return c&&c.items?c.items.filter(i=>['ready','live','rendering'].includes(i.stage)||i.has_preview):[]};
+function renderClipGallery(c){const all=clipGallery(), gv=all.filter(i=>CGF==='all'||i.stage===CGF);filterChips('cgfilter',all,CL,CGF,'setCGF');
+ const card=i=>gvHTML(i,'openClip',`${CL[i.stage]||i.stage}${i.creator?` · ${esc(i.creator)}`:''}`,`<span class="pill">${esc(i.kind)}</span> `);
+ $('cgallery').innerHTML=gv.length?gv.slice(0,60).map(card).join(''):'<div class="empty">No videos yet. The first one is made in the next clips run.</div>';
+ $('crecent').innerHTML=all.length?all.slice(0,12).map(i=>gvHTML(i,'openClip',CL[i.stage]||i.stage)).join(''):'<div class="empty">No videos yet.</div>'}
 function renderClips(c){
  $('cnowSec').classList.toggle('on',!!c.now);$('cnow').innerHTML=`<div class="nowline">${chNow(c)}</div>`;
  $('cmeta').textContent=c.config&&c.config.mix?`mix: ${Object.entries(c.config.mix).map(([k,v])=>Math.round(v*100)+'% '+(k==='story'?'stories':k+'s')).join(', ')}`:'';
- $('cneeds').hidden=!c.needs.length;$('cneedsList').innerHTML=c.needs.map(n=>`<li>${esc(n.text)}</li>`).join('');
+ needsCard('cneeds','cneedsList',c.needs);
  const live=c.items.filter(i=>i.stage==='live');
- $('ctiles').innerHTML=[['Ready to post',c.counts.ready||0],['Published',live.length],['Posted last 24 h',c.posted_24h],['Views',fmt(c.views_total)],['Stories / clips',`${c.items.filter(i=>i.kind==='story').length} / ${c.items.filter(i=>i.kind==='clip').length}`]]
-  .map(([l,v])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
- const gv=c.items.filter(i=>['ready','live','rendering'].includes(i.stage)||i.has_preview);
- $('cgallery').innerHTML=gv.length?gv.slice(0,40).map(i=>{const m=i.metrics||{};return `<div class="gv" onclick="openClip(${i.id})">
-  <div class="im" style="${i.thumb_b64?`background-image:url(data:image/jpeg;base64,${i.thumb_b64})`:''}">${i.has_preview?'<span class="play">▶ Watch</span>':''}</div>
-  <div class="b"><div class="t"><span class="pill">${esc(i.kind)}</span> ${esc(i.title||'Untitled')}</div><div class="s">${CL[i.stage]||i.stage}${i.creator?` · ${esc(i.creator)}`:''}${m.views!=null?` · ${fmt(m.views)} views`:''}</div></div></div>`}).join('')
-  :'<span class="muted">No videos yet. The first one is made in the next clips run.</span>';
- $('csources').innerHTML='<tr><th>Source</th><th>Permission</th><th>Proof</th></tr>'+(c.sources.length?c.sources.map(s=>`<tr><td>${esc(s.creator||s.id)}</td><td><span class="pill">${esc(s.permission)}</span></td><td class="muted">${/^https?:/.test(s.proof||'')?`<a style="color:var(--muted)" href="${esc(s.proof)}" target="_blank" rel="noopener">link</a>`:esc(s.proof)}</td></tr>`).join(''):'<tr><td colspan="3" class="muted">None yet, so every video is a story over a generated background.</td></tr>')
+ $('ctiles').innerHTML=tileHTML([['Ready to post',c.counts.ready||0],['Published',live.length],['Posted last 24 h',c.posted_24h],['Views',fmt(c.views_total)],['Stories / clips',`${c.items.filter(i=>i.kind==='story').length} / ${c.items.filter(i=>i.kind==='clip').length}`]]);
+ renderClipGallery(c);
+ $('csources').innerHTML='<tr><th>Source</th><th>Permission</th><th>Proof</th></tr>'+(c.sources.length?c.sources.map(s=>`<tr><td>${esc(s.creator||s.id)}</td><td><span class="pill">${esc(s.permission)}</span></td><td class="muted">${/^https?:/.test(s.proof||'')?`<a href="${esc(s.proof)}" target="_blank" rel="noopener">link</a>`:esc(s.proof)}</td></tr>`).join(''):'<tr><td colspan="3" class="muted">None yet, so every video is a story over a generated background.</td></tr>')
   +Object.entries(c.sources_rejected||{}).map(([k,v])=>`<tr><td>${esc(k)}</td><td colspan="2" style="color:var(--warn)">not used: ${esc(v.join('; '))}</td></tr>`).join('');
  const maxv=Math.max(1,...live.map(i=>i.metrics?.views||0));
  $('cperf').innerHTML='<tr><th>Video</th><th class="n">Views</th><th></th><th class="n">Likes</th></tr>'+(live.length?live.map(i=>{const m=i.metrics||{};
-  return `<tr><td><a style="color:var(--ink)" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">${esc(i.title)}</a></td><td class="n">${fmt(m.views)}</td><td style="width:30%"><div class="hbar"><i style="width:${(m.views||0)/maxv*100}%"></i></div></td><td class="n">${fmt(m.likes)}</td></tr>`}).join(''):'<tr><td colspan="4" class="muted">Nothing published yet.</td></tr>');
- $('clog').innerHTML=c.events.map(e=>`<div class="${e.level}"><span class="muted">${new Date(e.at*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span> <span class="agent">${esc(e.agent)}</span> ${e.item_id?`<b>#${e.item_id}</b> `:''}${esc(e.message).slice(0,400)}</div>`).join('')||'<span class="muted">No activity yet.</span>'}
+  return `<tr><td><a href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank" rel="noopener">${esc(i.title)}</a></td><td class="n">${fmt(m.views)}</td><td style="width:30%"><div class="hbar"><i style="width:${(m.views||0)/maxv*100}%"></i></div></td><td class="n">${fmt(m.likes)}</td></tr>`}).join(''):'<tr><td colspan="4" class="empty">Nothing published yet.</td></tr>');
+ $('clog').innerHTML=feedHTML(c.events,200);$('crecentlog').innerHTML=feedHTML(c.events,30)}
+
+// ---- detail dialogs ----
 function openClip(id){const c=(S.channels||[]).find(x=>x.id==='clips'),i=c.items.find(x=>x.id===id),m=i.metrics;
- const media=i.has_preview?`<video src="/api/preview?id=c${i.id}" controls playsinline preload="metadata" width="260"></video>`:i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}" width="160" style="border-radius:8px">`:'';
- $('dbody').innerHTML=`<h2>#${i.id} ${esc(i.title||'Untitled')}</h2><div class="d">${media}<div>
- ${i.youtube_id?`<p><a class="btn" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">Watch on YouTube</a><a class="btn alt" href="https://studio.youtube.com/video/${esc(i.youtube_id)}/edit" target="_blank">YouTube Studio</a></p>`:''}
- <p><b>Type:</b> ${esc(i.kind)}${i.creator?` · footage: ${esc(i.creator)}`:''}</p><p><b>Stage:</b> ${CL[i.stage]||i.stage}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</p>
+ const media=i.has_preview?`<video src="/api/preview?id=c${i.id}" controls playsinline preload="metadata" width="260"></video>`:i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}" width="180" alt="">`:'';
+ $('dbody').innerHTML=`<h2>#${i.id} ${esc(i.title||'Untitled')}</h2><div class="d">${media}<div style="min-width:0;flex:1">
+ ${i.youtube_id?`<p><a class="btn" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank" rel="noopener">Watch on YouTube</a><a class="btn alt" href="https://studio.youtube.com/video/${esc(i.youtube_id)}/edit" target="_blank" rel="noopener">YouTube Studio</a></p>`:''}
+ <p><b>Type:</b> ${esc(i.kind)}${i.creator?` · footage: ${esc(i.creator)}`:''}</p><p><b>Stage:</b> ${CL[i.stage]||i.stage}${i.privacy?` · <span class="pill ${esc(i.privacy)}">${esc(i.privacy)}</span>`:''}</p>
  ${m?`<p><b>Views:</b> ${fmt(m.views)} at ${Math.round(m.hours_since_publish)}h · ${fmt(m.likes)} likes</p>`:''}
- <p><b>History</b></p><pre>${c.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n')||'–'}</pre></div></div>`;
+ <p><b>History</b></p><pre>${esc(c.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n'))||'–'}</pre></div></div>`;
  $('dlg').showModal()}
 function openItem(id){const i=S.items.find(x=>x.id===id);const m=i.metrics;
  const media=i.has_preview?`<video src="/api/preview?id=${i.id}" controls playsinline preload="metadata" width="260" ${i.thumb_b64?`poster="data:image/jpeg;base64,${i.thumb_b64}"`:''}></video>`
-  :i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}" width="160" style="border-radius:8px">`:'';
+  :i.thumb_b64?`<img src="data:image/jpeg;base64,${i.thumb_b64}" width="180" alt="">`:'';
  $('dbody').innerHTML=`<h2>#${i.id} ${esc(i.title)}</h2><div class="d">${media}
- <div>${i.youtube_id?`<p><a class="btn" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank">Watch on YouTube</a><a class="btn alt" href="https://studio.youtube.com/video/${esc(i.youtube_id)}/edit" target="_blank">YouTube Studio</a></p>`:''}
+ <div style="min-width:0;flex:1">${i.youtube_id?`<p><a class="btn" href="https://youtube.com/shorts/${esc(i.youtube_id)}" target="_blank" rel="noopener">Watch on YouTube</a><a class="btn alt" href="https://studio.youtube.com/video/${esc(i.youtube_id)}/edit" target="_blank" rel="noopener">YouTube Studio</a></p>`:''}
  ${!i.has_preview&&!i.youtube_id?'<p class="muted">The video can be watched here once it has finished rendering.</p>':''}
  ${i.has_preview?'<p class="muted" style="font-size:12px">Preview is a small 360p copy. The full-quality video is on YouTube once uploaded.</p>':''}
- ${i.cover_hook?`<p><b>Cover:</b> “${esc(i.cover_hook)}”</p>`:''}<p><b>Stage:</b> ${LABEL[i.stage]}${i.privacy?` · <span class="pill ${i.privacy}">${i.privacy}</span>`:''}</p>
+ ${i.cover_hook?`<p><b>Cover:</b> “${esc(i.cover_hook)}”</p>`:''}<p><b>Stage:</b> ${LABEL[i.stage]}${i.privacy?` · <span class="pill ${esc(i.privacy)}">${esc(i.privacy)}</span>`:''}</p>
  ${m?`<p><b>Views:</b> ${fmt(m.views)} at ${m.hours_since_publish}h · avg viewed ${m.avg_view_pct!=null?fmt(m.avg_view_pct)+'%':'–'}</p>`:''}
  <p><b>Review attempts:</b> ${i.review_attempts}</p>${i.review_notes?`<p><b>Notes</b></p><pre>${esc(i.review_notes)}</pre>`:''}
- <p><b>History</b></p><pre>${S.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n')||'–'}</pre></div></div>`;
+ <p><b>History</b></p><pre>${esc(S.events.filter(e=>e.item_id===id).map(e=>new Date(e.at*1000).toLocaleString()+'  '+e.agent+': '+e.message).join('\n'))||'–'}</pre></div></div>`;
  $('dlg').showModal()}
-async function loop(){try{await load()}catch(e){$('nowBody').innerHTML='<span class="muted">Couldn\'t load the latest status ('+esc(e.message)+'). Retrying…</span>'} setTimeout(loop,S&&S.now?8000:45000)}
+
+// ---- load loop ----
+async function load(){
+ const r=await fetch('/api/state');if(r.status===401){location='/login';return}S=await r.json();
+ if(S.empty){$('synced').textContent='No data yet';
+  $('nowBody').innerHTML='<div class="nowline"><span class="dot"></span><span class="muted">Waiting for the first update from the pipeline. From the next run on, this page updates live while videos are made.</span></div>';
+  $('chs').innerHTML='<div class="card"><div class="empty">Waiting for the first update from the pipeline.</div></div>';$('alllog').innerHTML=feedHTML([],0);
+  $('gallery').innerHTML='<div class="empty">No videos yet.</div>';$('log').innerHTML=feedHTML([],0);
+  $('board').innerHTML=Object.keys(LABEL).map(st=>`<div class="col"><h4>${LABEL[st]}<span>0</span></h4></div>`).join('');nav();return}
+ render()}
+addEventListener('hashchange',()=>{[TAB,VIEW]=(location.hash.slice(1)||'all').split('/');nav()});
+nav();
+async function loop(){try{await load()}catch(e){$('synced').textContent='Couldn\'t load the latest status. Retrying…';console.error(e)} setTimeout(loop,S&&S.now?8000:45000)}
 loop();
 </script></body></html>
