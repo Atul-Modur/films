@@ -92,17 +92,22 @@ Reply with JSON only:
   "pick": 0, "cut_start": 0.0, "cut_end": 30.0,
   "title": "under 60 chars, what happens, hooky, no clickbait the clip doesn't pay off",
   "hook": "3-7 words, ALL CAPS, adds context with a search keyword (shown over the teaser)",
-  "payoff_t": 12.0, "punchline": "1-3 WORDS", "payoff_sound": "record_stop|boom|ding",
+  "payoff_t": 12.0, "punchline": "1-3 WORDS", "payoff_sound": "vine_boom|bruh|sad_trombone|airhorn|boing|laugh_track|crickets|dun_dun|wow|sigma|fart|damage|record_stop|whoosh|ding|pop|riser|drum_hit",
   "send_to": {{"who": "your friend who always says 'trust me'", "they_type": "bro this is you"}},
   "framing": "fit (gameplay with blurred edges) or fill (crop the centre)",
   "zooms": [{{"t": 3.2, "dur": 0.8, "scale": 1.3}}],
-  "popups": [{{"t": 5.0, "dur": 1.2, "emoji": "💀", "text": "bro", "pos": "top|left|right|center|bottom"}}],
-  "sounds": [{{"t": 5.0, "name": "boom|whoosh|ding|pop|riser|record_stop|drum_hit"}}],
+  "popups": [],
+  "spike": [{{"t": 6.0, "face": "neutral|shocked|laughing|deadpan|dead", "line": "max 10 words"}}],
+  "sounds": [{{"t": 5.0, "name": "vine_boom|bruh|sad_trombone|airhorn|boing|laugh_track|crickets|dun_dun|wow|sigma|fart|damage|record_stop|whoosh|ding|pop|riser|drum_hit"}}],
   "emphasis": ["words to colour in captions"],
   "description": "1-2 sentences + 3 hashtags",
   "tags": ["..."]}}
 cut_start/cut_end are seconds inside the picked candidate; all other times (payoff_t too) are seconds from
-cut_start. Finished length (cut) 12-20 s, 12-16 preferred."""
+cut_start. Finished length (cut) 12-20 s, 12-16 preferred.
+"spike": 1-3 reactions from Spike, the channel's own reactor (a tiny CRT-monitor robot with permanent 999 ping:
+deadpan, judgy, quick, Gen Z). Each pops in right AFTER a moment a viewer reacts to (never over the creator's key
+words) and says one line that riffs on what just happened in this clip: specific, funny, never generic hype
+("W", "crazy", "bro what") and never mean about the creator. Popups: leave empty (no emoji stickers)."""
     p = parse(llm.ask(prompt, cfg, model_key="clips_editor", system=SYSTEM, timeout=400))
     best = max([float(x.get("score", 0)) for x in p.get("scores") or []] or [10])
     if best < float(cc.get("min_score", 6)):
@@ -162,7 +167,7 @@ def make(con, cfg, item, path):
     caps = render.chunks(words, max_words=3)
     credit = src.get("credit")
     from . import music  # phonk under the clip, low enough that the real reactions stay on top
-    mus, mcred = music.get(cfg, "clip", work / "music.wav", total, seed=item["id"] * 7)
+    mus, mcred = (None, None) if p.get("no_music") else music.get(cfg, "clip", work / "music.wav", total, seed=item["id"] * 7)
     if mcred:
         src["music"] = mcred
         cdb.update(con, item["id"], source=src)
@@ -170,9 +175,21 @@ def make(con, cfg, item, path):
     render.render(out, work, video=video, start=start, length=total, framing=p.get("framing", "fit"),
                   zooms=zooms, popups=popups, sounds=sounds, caps=caps, hook=(p.get("hook") or "").upper() or None,
                   credit=f"clip: {credit}" if credit else None, emphasis=p.get("emphasis") or [],
-                  music=mus, music_vol=float((cfg.get("music") or {}).get("clip_volume", 0.14)))
+                  music=mus, music_vol=float(p.get("music_vol") or (cfg.get("music") or {}).get("clip_volume", 0.14)),
+                  trim_bottom=float(p.get("trim_bottom") or 0))
     if mus:
         Path(mus).unlink(missing_ok=True)
     if video != path:
         Path(video).unlink(missing_ok=True)
+    reacts = clamp(p.get("spike"))[:3]
+    if reacts and (cfg.get("spike") or {}).get("enabled", True):
+        if pay is not None and p.get("edit"):   # times were written for the uncut clip: move them like the rest
+            reacts = [{**r, "t": round(remap(float(r["t"])), 2)} for r in reacts]
+        from . import spike
+        try:
+            withs = spike.overlay(out, work / "video_spike.mp4", reacts, work / "spike")
+            if withs:
+                Path(withs).replace(out)
+        except Exception as e:
+            cdb.log(con, item["id"], "spike", f"Spike overlay skipped: {str(e)[:200]}", "warn")
     return out

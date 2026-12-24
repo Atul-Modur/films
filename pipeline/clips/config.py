@@ -13,4 +13,7 @@ def load():
     # llm.ask() reads cfg["llm"] and cfg["models"][key]; the clips models are added to the shared dict
     c["llm"] = main.get("llm", {})
     c["models"] = {**main.get("models", {}), **(c.get("models") or {})}
+    taste = ROOT / "data" / "clips_taste.md"   # brief from the videos Atul emails us (refs.py)
+    if taste.exists():
+        c["style_notes"] = (c.get("style_notes") or "") + "\n\nWhat Atul likes (from videos he sent):\n" + taste.read_text(encoding="utf-8")
     return c

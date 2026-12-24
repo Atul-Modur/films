@@ -83,8 +83,11 @@ def make(con, cfg, item, rng=random):
     if cuts[-1] < secs:
         cuts.append(secs)
     pool = []
+    import re
     for q in p["queries"][:6]:
-        pool += [c for c in stock.find(cfg, q, 8) if c.get("duration", 0) >= 3]
+        noun = (re.findall(r"[a-z]+", q.lower()) or [""])[-1]  # stock search is loose: keep clips that name it
+        pool += [c for c in stock.find(cfg, q, 8) if c.get("duration", 0) >= 3
+                 and noun in (c.get("desc") or "").lower()]
     if len(pool) < 3:
         return None, None
     rng.shuffle(pool)

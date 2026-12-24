@@ -18,6 +18,9 @@ def prepare():
     tok2 = os.getenv("YOUTUBE_TOKEN_CLIPS_JSON", "").strip()
     if tok2:  # the second (clips) channel's own YouTube sign-in
         (ROOT / "token_clips.json").write_text(tok2, encoding="utf-8")
+    tok3 = os.getenv("GMAIL_TOKEN_JSON", "").strip()
+    if tok3:  # read-only inbox: the +tiktok reference emails (pipeline/clips/refs.py)
+        (ROOT / "token_gmail.json").write_text(tok3, encoding="utf-8")
     if not os.getenv("CLAUDE_CODE_OAUTH_TOKEN"):
         print("::warning::CLAUDE_CODE_OAUTH_TOKEN secret is empty, so no new videos can be made")
 
