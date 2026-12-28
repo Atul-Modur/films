@@ -9,7 +9,7 @@ channel:
 # What gets made. "story" = a narrated weird-story Short over gameplay; "clip" = a funny moment from an
 # allowlisted creator's footage (or our own gameplay) with memes, captions and sound effects on top.
 # Clips need at least one source below; until then every video is a story.
-mix: {meme: 0.4, story: 0.25, edit: 0.2, clip: 0.15}   # edit = beat-synced phonk edit (Atul ref, 2026-12-09)
+mix: {game: 0.45, lore: 0.45, story: 0.1}   # game = our own recorded gameplay skits (Atul 2026-12-09: real game footage, not stock)
 # Atul's reference Shorts (2026-12-08; public titles only): "That one zombie in Minecraft", "Bro's got some
 # explaining to do 😭🙏", "Leave bro alone 😭🙏", "Bro is NOT the hero 😭 🙏". Read by the writer and editor.
 style_notes: |
@@ -76,6 +76,12 @@ clip:
 # Footage comes ONLY from files the creator (or you) put up for clippers: a public Google Drive folder
 # (needs Drive API enabled on the Google Cloud project) or direct file links. Never YouTube/Twitch rips.
 sources:
+  # Twitch streamers Atul has permission to clip (2026-12-09). Fill one in per streamer:
+  #  - id: streamername
+  #    creator: "StreamerName"
+  #    twitch: {login: streamername, hours: 48}        # their most-viewed clips from the last 48 h
+  #    credit: "@StreamerName (Twitch)"
+  #    permission: {type: written, proof: "link/screenshot of their OK or clipping-program rules", rules: "credit in video + description"}
   # Public-domain NASA mission footage on Wikimedia Commons (astronauts falling over, singing, joking on the Moon).
   # Real talk + real reactions, free to reuse; each file's licence is checked and credited.
   - id: nasa
@@ -97,6 +103,35 @@ sources:
 #                 rules: "credit @somecreator in the description; max 60s"}
 #    drive_folder: "https://drive.google.com/drive/folders/YYYYYYYY"
 #    files: ["https://example.com/direct-link.mp4"]
+
+# CLIPPING-PROGRAM CAMPAIGNS (made only on request: clips mode, clips_kind campaign:<id>[:n]). Kept apart from
+# `sources` so normal clip runs never use them. file = the raw file the campaign gave us (never a platform page).
+campaigns:
+  - id: speed_expedia
+    name: "$8,000 Expedia x IShowSpeed (Reach, Content Rewards)"
+    creator: "IShowSpeed"
+    credit: "IShowSpeed"
+    file: "https://drive.google.com/file/d/1KHWJbCDoq_axH0N-QIIb5sQWqYsaj7px/view"   # stream file sent by Reach (Atul, 2026-12-09)
+    permission: {type: clipping_program, granted: "2026-12-09",
+                 proof: "https://contentrewards.com/c/campaigns/afeca1a0-f44c-46ad-8194-09d62b56589e (Atul joined; file from Reach)"}
+    rules: >-
+      Only IShowSpeed's Expedia segment from the 11.6.26 stream, 2:46:29 to the end. Must mention "Expedia" and Expedia
+      must be a major focus. Caption/text overlay must name the destination accurately. Hashtag #IShowSpeed. Never
+      portray IShowSpeed or Expedia negatively, no hate farming, no false narratives. No logos except Expedia.
+      No AI-generated content. English only.
+    start_s: 9989            # 2:46:29
+    must_mention: ["Expedia"]
+    keywords: ["trip", "travel", "flight", "fly", "vacation", "ticket", "destination", "hotel", "going to"]
+    hashtags: ["#IShowSpeed", "#Expedia"]
+    title_hashtags: ["#IShowSpeed"]
+    length_s: [10, 15]       # Atul: short brainrot moments (~13-15 s plain cut)
+    clips_per_run: 3
+    min_score: 7             # Atul: must be funny by today's standards, kids/teens
+    framing: fill            # stream is 16:9: centre crop to the face/action
+    music: true              # licensed phonk (Pixabay) low under the real stream audio (Atul's taste: phonk-led)
+    music_volume: 0.10
+    trim_bottom: 0.08        # crop Speed's stream overlay (social-media logos) off the bottom: only Expedia logos allowed
+    delete_after: true       # the raw file is deleted from the runner after the run
 
 # Stock backgrounds for stories and meme clips (until our own gameplay exists). Fetched at run time through
 # official APIs, never scraped; creators and licenses are credited in the description.
@@ -137,8 +172,24 @@ music:
   clip_volume: 0.14
 
 memes:
-  # One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
-  angles: ["SPLIT: a normal situation on top, its absurd real-life twin below, red circle + arrow (mood split)",
+  # Research brief (2026-12-11, Atul: "research what does good and copy that"). Read by the 'pdf' meme mode.
+  research_brief: |
+    OUR OWN NUMBERS (Lag Spike Lore, all ~0.7-1.2K views): best like rate = "Bro that one TNT block" (1.4%,
+    giant real explosion + a game everyone knows), then "the mile run lap one kid" (0.7%, astronaut bunny-hopping +
+    a school memory everyone had). Worst = "chicken mains got nerfed" (0.2%): niche gamer jargon ("i-frames") over
+    calm footage. So: SPECTACULAR or absurd real footage that you can't parse in the first half-second, plus a
+    caption EVERY 13-15 year old instantly gets (Minecraft/Roblox/Fortnite-style moments, school, siblings, parents,
+    PE, homework, group chats, Wi-Fi). No niche jargon.
+    WHAT'S WINNING IN SHORTS NOW: under 20 s (videos under 30 s take ~78% of views in a 469-video brainrot sample;
+    under 20 s did ~67% better), absurd visual first frame, mock-serious tone about something dumb, loop-friendly
+    hard cut, gaming references beat general memes (8.7M vs 3.2M avg in that sample).
+    COPY: TNT-style "game thing in real life" (real footage that looks like a game mechanic: explosions, rockets,
+    domino chains, crash tests, collapses, animals doing glitches) and relatable-school POVs over absurd footage.
+  angles: ["GAME MECHANIC IN REAL LIFE: real footage that looks exactly like a Minecraft/Roblox/Fortnite thing (TNT, respawn, lag, glitch, physics bug)",
+           "GAME MECHANIC IN REAL LIFE: the item/mob/move everyone knows, shown by absurd real footage (rockets, crash tests, animals)",
+           "SCHOOL POV over absurd footage: PE, group projects, homework, teacher energy, the kid everyone knows",
+           # (older angles) One niche angle per meme, so they don't all feel the same (Atul: "more creative and niche").
+           "SPLIT: a normal situation on top, its absurd real-life twin below, red circle + arrow (mood split)",
            "AESTHETIC: study / gym / discipline / night-owl motivation, one short line, full screen (mood aesthetic)",
            "NOSTALGIA POV with an exact year (2010-2018) and one tiny shared childhood memory (mood nostalgic)",
            "NOSTALGIA: phone games, waiting your turn on the family computer, sibling deals over the console (mood nostalgic)",
@@ -149,6 +200,9 @@ memes:
            "pets that think they're the main character", "teachers who say 'this will be on the test'",
            "gym bros and leg day", "the one friend who always says 'trust me'", "patch notes that nerfed your main",
            "online multiplayer randoms", "late-night snack missions", "homework due at 11:59 PM"]
+  focus_queries: ["building demolition", "chimney demolition", "rocket launch", "Saturn V launch", "crash test", "crash test dummy",
+                  "domino", "rube goldberg machine", "astronaut moon", "astronaut weightless", "zero gravity", "avalanche",
+                  "fireworks", "lightning", "tornado", "car crash test", "slapstick", "cat jumping", "goat jumping", "parkour"]
   queries: ["astronaut moon", "Apollo lunar rover", "studying", "library", "writing notes", "night city", "train window", "running at night", "children playing", "kids running", "rain window", "school bus", "old computer", "arcade", "playground",
             "sunset", "dog", "cat", "goat", "cat jumping", "dog playing", "puppy", "chicken", "duck", "parrot", "slapstick",
             "silent film comedy", "crash test dummy", "rocket launch", "domino", "falling", "trampoline",

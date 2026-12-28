@@ -52,12 +52,50 @@ def _make(name):
                        + 0.4 * rng.standard_normal(n) * _env(n, 0.001, 60))
     raise KeyError(name)
 
+# Meme sounds from Pixabay (Pixabay Content License, free for monetized videos), fetched once into CUSTOM.
+# Atul (2026-12-09): "trending audios or ones that are funny".
+MEME = {
+    "vine_boom": "https://cdn.pixabay.com/download/audio/2025/08/29/audio_437b300d21.mp3",
+    "bruh": "https://cdn.pixabay.com/download/audio/2022/03/10/audio_b36f2b4f3d.mp3",
+    "sad_trombone": "https://cdn.pixabay.com/download/audio/2021/08/04/audio_c003cb2711.mp3",
+    "airhorn": "https://cdn.pixabay.com/download/audio/2022/03/10/audio_5cb595572d.mp3",
+    "boing": "https://cdn.pixabay.com/download/audio/2023/02/23/audio_be301496db.mp3",
+    "laugh_track": "https://cdn.pixabay.com/download/audio/2025/06/04/audio_ca6c7dfd22.mp3",
+    "crickets": "https://cdn.pixabay.com/download/audio/2025/08/26/audio_b91b1cb269.mp3",
+    "dun_dun": "https://cdn.pixabay.com/download/audio/2025/09/12/audio_d054dac5dd.mp3",
+    "wow": "https://cdn.pixabay.com/download/audio/2025/10/21/audio_dfe3997459.mp3",
+    "sigma": "https://cdn.pixabay.com/download/audio/2024/01/08/audio_7406705e09.mp3",
+    "fart": "https://cdn.pixabay.com/download/audio/2022/03/15/audio_7aaa62b0a4.mp3",
+    "damage": "https://cdn.pixabay.com/download/audio/2025/10/24/audio_b864cc9e3b.mp3",
+}
+ALL = NAMES + list(MEME)
+
+def _fetch_meme(name):
+    import urllib.request
+    from .stock import UA
+    CUSTOM.mkdir(parents=True, exist_ok=True)
+    dest = CUSTOM / f"{name}.mp3"
+    try:
+        req = urllib.request.Request(MEME[name], headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            dest.write_bytes(r.read())
+        return dest if dest.stat().st_size > 1000 else None
+    except Exception:
+        dest.unlink(missing_ok=True)
+        return None
+
 def path(name, workdir):
-    """A WAV/MP3 for this effect: the custom one if present, else a generated one in workdir."""
+    """A WAV/MP3 for this effect: the custom one if present, a Pixabay meme sound, else a generated one."""
     for ext in (".wav", ".mp3"):
         p = CUSTOM / f"{name}{ext}"
         if p.exists():
             return p
+    if name in MEME:
+        p = _fetch_meme(name)
+        if p:
+            return p
+        name = {"vine_boom": "boom", "airhorn": "riser", "boing": "pop", "wow": "ding", "damage": "boom",
+                "sad_trombone": "record_stop", "dun_dun": "drum_hit"}.get(name, "pop")
     p = Path(workdir) / f"sfx_{name}.wav"
     if not p.exists():
         s = _make(name)
