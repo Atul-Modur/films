@@ -27,6 +27,11 @@ CREATE TABLE IF NOT EXISTS metrics (
   views INTEGER, avg_view_pct REAL, avg_view_seconds REAL,
   likes INTEGER, subs_gained INTEGER
 );
+CREATE TABLE IF NOT EXISTS retention (  -- where viewers leave (YouTube Analytics), for the writer/research loop
+  item_id INTEGER, checked_at REAL, views INTEGER, engaged_views INTEGER,
+  curve TEXT,                     -- JSON [[elapsed_ratio, audience_watch_ratio], ...]
+  drop_at REAL, drop_scene INTEGER  -- steepest drop after the first second, as a share of the video and its scene
+);
 CREATE TABLE IF NOT EXISTS events (
   item_id INTEGER, at REAL, agent TEXT, level TEXT, message TEXT
 );
